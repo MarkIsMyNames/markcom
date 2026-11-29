@@ -13,11 +13,11 @@
   "labels": [
     "dependencies"
   ],
-  "minimumReleaseAge": "5 days",
+  "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "minimumReleaseAge": "1 day",
+    "minimumReleaseAge": "7 days",
     "labels": [
       "security"
     ]
@@ -76,9 +76,9 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Overrides: raise the range in package.json, as a lockfile-only update installs the package by name and npm rejects it (EOVERRIDE)",
+      "description": "Overrides in pnpm-workspace.yaml: raise the range itself, so it never trails the version pnpm-lock.yaml holds",
       "matchDepTypes": [
-        "overrides"
+        "pnpm-workspace.overrides"
       ],
       "rangeStrategy": "bump"
     }
