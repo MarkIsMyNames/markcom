@@ -25,11 +25,11 @@ def test_unchanged_versions_pass(clone):
     [
         (lambda clone: clone.set_markcom_version("99.0.0"), "markcom: version changed from "),
         (
-            lambda clone: clone.set_npm_version("markcom-i18n", "0.0.1"),
+            lambda clone: clone.set_pnpm_version("markcom-i18n", "0.0.1"),
             "markcom-i18n: version changed from ",
         ),
         (
-            lambda clone: clone.set_npm_version("markcom-web-config", "1.0"),
+            lambda clone: clone.set_pnpm_version("markcom-web-config", "1.0"),
             "markcom-web-config: version 1.0 is not of the form X.Y.Z",
         ),
         (
@@ -54,7 +54,7 @@ def test_build_metadata_added_to_a_version_fails(clone):
 def test_every_library_is_reported(clone, capsys):
     def change_two():
         clone.set_markcom_version("99.0.0")
-        clone.set_npm_version("markcom-i18n", "99.0.0")
+        clone.set_pnpm_version("markcom-i18n", "99.0.0")
 
     clone.merge_pr(change_two)
     main()
@@ -77,7 +77,7 @@ def test_library_new_in_the_pull_request_passes(clone, capsys):
         config["libraries"].append(
             {
                 "name": "newlib",
-                "kind": "npm",
+                "kind": "pnpm",
                 "path": "newlib",
                 "tag_prefix": "newlib-v",
                 "extra_code": [],

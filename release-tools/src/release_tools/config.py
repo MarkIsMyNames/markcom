@@ -25,7 +25,7 @@ class ToolConfig(BaseAppConfig):
 
 class LibraryKind(StrEnum):
     UV = "uv"
-    NPM = "npm"
+    PNPM = "pnpm"
 
 
 class LibraryConfig(StrictModel):

@@ -18,14 +18,14 @@ MARKCOM_LIBRARIES = {
         },
         {
             "name": "markcom-web-config",
-            "kind": "npm",
+            "kind": "pnpm",
             "path": "markcom-web-config",
             "tag_prefix": "markcom-web-config-v",
             "extra_code": ["tsconfig.json", "prettier.json"],
         },
         {
             "name": "markcom-i18n",
-            "kind": "npm",
+            "kind": "pnpm",
             "path": "markcom-i18n",
             "tag_prefix": "markcom-i18n-v",
             "extra_code": [],
@@ -74,15 +74,8 @@ class Clone:
             encoding="utf-8",
         )
 
-    def set_npm_version(self, library: str, version: str, *, lock: bool = False) -> None:
+    def set_pnpm_version(self, library: str, version: str) -> None:
         self.edit_json(f"{library}/package.json", lambda data: data.update(version=version))
-        if lock:
-
-            def set_lock(data):
-                data["version"] = version
-                data["packages"][""]["version"] = version
-
-            self.edit_json(f"{library}/package-lock.json", set_lock)
 
     def edit_json(self, relative: str, change: Callable[[dict], object]) -> None:
         path = self.path / relative

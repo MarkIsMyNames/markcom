@@ -50,13 +50,13 @@ def released(clone, monkeypatch):
 
 @pytest.mark.usefixtures("labels")
 def test_first_run_tags_untagged_libraries_at_their_declared_versions(clone):
-    # Repository before first run: markcom tagged off-main, same code; npm packages untagged.
+    # Repository before first run: markcom tagged off-main, same code; pnpm packages untagged.
     clone.tag_off_main(f"markcom-v{declared(clone, 'markcom')}")
     tags, pushed = clone.origin_tags(), clone.origin_main()
-    npm = ("markcom-web-config", "markcom-i18n")
+    pnpm = ("markcom-web-config", "markcom-i18n")
     assert main() == os.EX_OK
-    assert clone.origin_tags() - tags == {f"{name}-v{declared(clone, name)}" for name in npm}
-    assert {clone.tagged_commit(f"{name}-v{declared(clone, name)}") for name in npm} == {pushed}
+    assert clone.origin_tags() - tags == {f"{name}-v{declared(clone, name)}" for name in pnpm}
+    assert {clone.tagged_commit(f"{name}-v{declared(clone, name)}") for name in pnpm} == {pushed}
     assert clone.origin_main() == pushed
 
 
@@ -98,7 +98,7 @@ def test_code_change_gets_the_next_patch_in_a_release_commit(released):
     [
         # Any manifest change counts, dev-only too.
         ("markcom-i18n", "package.json", lambda data: data["dependencies"].update(zz="^1.0.0")),
-        ("markcom-i18n", "package.json", lambda data: data["overrides"].update(zz="^1.0.0")),
+        ("markcom-i18n", "package.json", lambda data: data["devDependencies"].update(zz="^1.0.0")),
         # Projects extend web-config's prettier.json directly: it is its code.
         ("markcom-web-config", "prettier.json", lambda data: data.update(zzRule=True)),
     ],
@@ -127,19 +127,19 @@ def test_several_libraries_share_one_release_commit(released):
     assert released.tagged_commit(f"markcom-v{markcom}") == release
     assert released.tagged_commit(f"markcom-i18n-v{i18n}") == release
     assert release.message.strip() == f"chore(release): markcom {markcom}, markcom-i18n {i18n}"
-    assert changed_lines(released, pushed, release, "markcom-i18n/package-lock.json") == [
+    assert changed_lines(released, pushed, release, "markcom-i18n/package.json") == [
         f'-  "version": "{old_i18n}",',
         f'+  "version": "{i18n}",',
-        f'-      "version": "{old_i18n}",',
-        f'+      "version": "{i18n}",',
     ]
+    # pnpm-lock.yaml holds no version of its own project
+    assert changed_lines(released, pushed, release, "markcom-i18n/pnpm-lock.yaml") == []
 
 
 def test_next_version_comes_from_the_tag_not_the_version_file(released):
     new = bumped(declared(released, "markcom-web-config"), "patch")
 
     def edit_version_and_code():
-        released.set_npm_version("markcom-web-config", "99.0.0", lock=True)
+        released.set_pnpm_version("markcom-web-config", "99.0.0")
         released.append("markcom-web-config/src/eslint.ts", "// x\n")
 
     released.push_to_main(edit_version_and_code)
