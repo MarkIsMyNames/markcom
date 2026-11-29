@@ -24,7 +24,7 @@ export function createPlaywrightConfig(): PlaywrightTestConfig {
       },
     ],
     webServer: {
-      command: `npx vite preview --outDir storybook-static --port ${new URL(STORYBOOK_URL).port} --strictPort`,
+      command: `pnpm exec vite preview --outDir storybook-static --port ${new URL(STORYBOOK_URL).port} --strictPort`,
       url: STORYBOOK_URL,
       reuseExistingServer: !process.env['CI'],
       timeout: SERVER_TIMEOUT_MS,
