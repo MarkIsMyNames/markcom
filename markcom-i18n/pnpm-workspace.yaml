@@ -1,0 +1,9 @@
+# only versions published at least 7 days ago, so a bad release has time to be pulled
+minimumReleaseAge: 10080
+# released from this repository, so markcom-i18n can use a new one at once
+minimumReleaseAgeExclude:
+  - '@markcom/web-config'
+
+overrides:
+  minimatch: ^11.0.9
+  glob: ^14.0.6
