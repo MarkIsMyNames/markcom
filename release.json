@@ -9,14 +9,14 @@
     },
     {
       "name": "markcom-web-config",
-      "kind": "npm",
+      "kind": "pnpm",
       "path": "markcom-web-config",
       "tag_prefix": "markcom-web-config-v",
       "extra_code": ["tsconfig.json", "prettier.json"]
     },
     {
       "name": "markcom-i18n",
-      "kind": "npm",
+      "kind": "pnpm",
       "path": "markcom-i18n",
       "tag_prefix": "markcom-i18n-v",
       "extra_code": []

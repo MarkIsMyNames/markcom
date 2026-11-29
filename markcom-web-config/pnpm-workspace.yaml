@@ -1,0 +1,6 @@
+# only versions published at least 7 days ago, so a bad release has time to be pulled
+minimumReleaseAge: 10080
+
+overrides:
+  minimatch: ^11.0.9
+  glob: ^14.0.6

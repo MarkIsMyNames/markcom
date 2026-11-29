@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: [['html', { open: 'never' }]],
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], baseURL: SITE_URL } }],
   webServer: {
-    command: `npx vite e2e/site --config vite.config.ts --port ${new URL(SITE_URL).port} --strictPort`,
+    command: `pnpm exec vite e2e/site --config vite.config.ts --port ${new URL(SITE_URL).port} --strictPort`,
     url: SITE_URL,
     reuseExistingServer: !process.env['CI'],
     timeout: SERVER_TIMEOUT_MS,

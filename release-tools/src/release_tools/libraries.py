@@ -23,15 +23,12 @@ CODE_FOLDER: str = "src"
 PYPROJECT: str = "pyproject.toml"
 UV_LOCK: str = "uv.lock"
 PACKAGE_JSON: str = "package.json"
-PACKAGE_LOCK: str = "package-lock.json"
 VERSION_KEY: str = "version"
 NAME_KEY: str = "name"
 PROJECT_TABLE: str = "project"
 UV_LOCK_PACKAGES: str = "package"
-NPM_LOCK_PACKAGES: str = "packages"
-NPM_ROOT_PACKAGE: str = ""
-# npm's own formatting
-NPM_INDENT: int = 2
+# package.json's usual indent
+PACKAGE_JSON_INDENT: int = 2
 
 
 class VersionError(ValueError): ...
@@ -122,7 +119,7 @@ class PythonLibrary(Library):
         lock_file.write(lock)
 
 
-class NpmLibrary(Library):
+class PnpmLibrary(Library):
     manifest: ClassVar[str] = PACKAGE_JSON
     tests: ClassVar[tuple[str, ...]] = ("**/*.test.ts",)
 
@@ -136,19 +133,13 @@ class NpmLibrary(Library):
         manifest_path: Path = root / self._folder / self.manifest
         manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding=ENCODING))
         manifest[VERSION_KEY] = str(version)
-        lock_path: Path = root / self._folder / PACKAGE_LOCK
-        lock: dict[str, Any] = json.loads(lock_path.read_text(encoding=ENCODING))
-        # package-lock.json repeats the version in its root package entry
-        lock[VERSION_KEY] = str(version)
-        lock[NPM_LOCK_PACKAGES][NPM_ROOT_PACKAGE][VERSION_KEY] = str(version)
-        for path, data in ((manifest_path, manifest), (lock_path, lock)):
-            text: str = json.dumps(data, indent=NPM_INDENT, ensure_ascii=False)
-            path.write_text(f"{text}\n", encoding=ENCODING)
+        text: str = json.dumps(manifest, indent=PACKAGE_JSON_INDENT, ensure_ascii=False)
+        manifest_path.write_text(f"{text}\n", encoding=ENCODING)
 
 
 KINDS: dict[LibraryKind, type[Library]] = {
     LibraryKind.UV: PythonLibrary,
-    LibraryKind.NPM: NpmLibrary,
+    LibraryKind.PNPM: PnpmLibrary,
 }
 
 
