@@ -128,7 +128,6 @@ class PnpmLibrary(Library):
     def _version(manifest: str) -> str:
         return str(json.loads(manifest)[VERSION_KEY])
 
-    # pnpm-lock.yaml never holds the project's own version, so package.json is all
     @override
     def write_version(self, root: Path, version: Version) -> None:
         manifest_path: Path = root / self._folder / self.manifest
