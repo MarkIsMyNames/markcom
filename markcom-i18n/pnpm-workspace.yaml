@@ -3,7 +3,10 @@ minimumReleaseAge: 10080
 # released from this repository, so markcom-i18n can use a new one at once
 minimumReleaseAgeExclude:
   - '@markcom/web-config'
+  # GHSA-ghv9-86vm-4v8m is fixed only in releases younger than minimumReleaseAge
+  - cross-spawn
 
 overrides:
   minimatch: ^11.0.9
   glob: ^14.0.6
+  cross-spawn: ^7.1.0
