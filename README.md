@@ -50,25 +50,28 @@ Import from each module, such as `from markcom.runner import run`. The package i
 
 ### @markcom/i18n
 
-| Import | What it does |
-|---|---|
-| `@markcom/i18n` | Locale lookup and browser-language detection (`LocaleSet`, `lookupString`) |
-| `@markcom/i18n/i18next` | i18next set-up (`createI18n`) |
-| `@markcom/i18n/vite` | The `index.html` locale plugin, which also checks every locale file at build time (`localeHtmlPlugin`) |
-| `@markcom/i18n/react-router` | `/<lang>/` routing (`languageRoutes`) |
-| `@markcom/i18n/vitest-setup` | A Vitest setup file in which `t()` returns each key unchanged |
+Each entry point is a separate import, so a site loads only what it uses. Types take the site's language codes (`Lang`) and locale file shape (`Locale`).
+
+| Import | Export | What it does | Example |
+|---|---|---|---|
+| `@markcom/i18n` | `LocaleSet` | A site's languages and their locale files; the default locale holds the full key set. `detectLang` picks the best supported language from the browser's preferences, else the default. `localeFor` throws for an unknown language. `isLocaleKey` is true for a key of the default locale. | `new LocaleSet({ en, ga }, 'en')` |
+| `@markcom/i18n` | `lookupString`, `leafKeys`, `flattenLocale` | Read a locale by dotted key path. `lookupString` throws if the key is missing or not a string. | `lookupString(en, 'home.title')` |
+| `@markcom/i18n/i18next` | `createI18n` | Returns a ready i18next instance for React, serving every locale and starting in the default language. | `const i18n = await createI18n(locales)` |
+| `@markcom/i18n/vite` | `localeHtmlPlugin` | Vite plugin. Fills `{{t:key}}` placeholders in `index.html` from the default locale and `{{name}}` ones from `values`, HTML-escaped; `{{lang}}` is the default language. Stops `vite` and `vite build` when a locale file is incomplete, a placeholder has no value, or `index.html` has text or colours outside placeholders. | `localeHtmlPlugin({ locales, values: new Map([['themeColour', '#123456']]) })` |
+| `@markcom/i18n/react-router` | `languageRoutes` | The `/<lang>/` route. A supported language switches i18next and `<html lang>` before rendering; a missing or unsupported one redirects to the detected language. | `languageRoutes({ locales, i18n, rootPath: '/', preferredLanguages: () => navigator.languages, documentElement: document.documentElement, layout: Layout, children })` |
+| `@markcom/i18n/vitest-setup` | none | Vitest setup file in which `t()` returns each key unchanged, so tests assert keys, not wording. | `setupFiles: ['@markcom/i18n/vitest-setup']` |
 
 ### @markcom/web-config
 
-| Import | What it does |
-|---|---|
-| `@markcom/web-config/eslint` | ESLint settings (`createEslintConfig`) |
-| `@markcom/web-config/prettier` | Prettier settings |
-| `@markcom/web-config/tsconfig.json` | TypeScript settings to extend |
-| `@markcom/web-config/vitest` | Vitest coverage settings (`coverageGate`) |
-| `@markcom/web-config/playwright` | Playwright settings (`createPlaywrightConfig`) |
-| `@markcom/web-config/story-screenshots` | The test that screenshots every Storybook story (`testStoryScreenshots`) |
-| `@markcom/web-config/storybook` | Storybook settings (`createStorybookConfig`) |
+| Import | Export | What it does | Example |
+|---|---|---|---|
+| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
+| `@markcom/web-config/prettier` | default | Prettier settings. | `"prettier": "@markcom/web-config/prettier"` in `package.json` |
+| `@markcom/web-config/tsconfig.json` | none | Strictest TypeScript settings to extend. | `"extends": "@markcom/web-config/tsconfig.json"` |
+| `@markcom/web-config/vitest` | `coverageGate` | Vitest `test.coverage`: V8 coverage that fails below 85% for lines, branches, functions and statements. | `coverage: coverageGate({ include: ['src/**'], exclude: ['src/**/*.stories.tsx'] })` |
+| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself; `test.only` fails in CI. | `export default createPlaywrightConfig()` |
+| `@markcom/web-config/story-screenshots` | `testStoryScreenshots` | Playwright test that screenshots every Storybook story, full page, against its baseline in `visual/__snapshots__`. | `testStoryScreenshots()` in `visual/stories.spec.ts` |
+| `@markcom/web-config/storybook` | `createStorybookConfig` | Storybook config for `src/**/*.stories.tsx` with the a11y, Vitest and pseudo-states addons, telemetry off and the backgrounds toolbar off. | `export default createStorybookConfig() satisfies StorybookConfig` |
 
 ## Commands
 
