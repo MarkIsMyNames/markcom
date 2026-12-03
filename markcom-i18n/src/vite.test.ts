@@ -45,6 +45,11 @@ describe('localeHtmlPlugin', () => {
     );
   });
 
+  it('ignores code and comments in index.html', () => {
+    const html = '<script>const a = "x > y";</script><style>b{}</style><!-- note -->';
+    expect(plugin(locales).transform(html)).toBe(html);
+  });
+
   it("leaves other HTML pages, such as Storybook's iframe.html, as they are", () => {
     const html = '<title>Storybook</title><div>{__VITEST_INJECTOR__}</div>';
     expect(plugin(locales).transform(html, '/iframe.html')).toBe(html);

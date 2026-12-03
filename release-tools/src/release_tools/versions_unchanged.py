@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from git import Repo
+from github_action_utils import echo, error
 from markcom.config import ConfigError
 from markcom.runner import run
 from markcom.secrets import NoSecrets
@@ -11,14 +12,13 @@ from semver import Version
 
 from release_tools.config import CONFIG_PATH, Labels, ToolConfig
 from release_tools.libraries import HEAD, REMOTE_MAIN, Library, VersionError, load_libraries
-from release_tools.report import error, say
 
 
 def _check(repo: Repo, library: Library, labels: Labels, base: str) -> bool:
     try:
         after: Version = library.version_at(repo, HEAD)
         if not library.exists_at(repo, base):
-            say(f"{library.config.name}: {after}, new")
+            echo(f"{library.config.name}: {after}, new")
             return True
         before: Version = library.version_at(repo, base)
     except VersionError as failure:
@@ -31,7 +31,7 @@ def _check(repo: Repo, library: Library, labels: Labels, base: str) -> bool:
             f"CI sets it, so label the PR {labels.minor} or {labels.major} instead"
         )
         return False
-    say(f"{library.config.name}: {after}, unchanged")
+    echo(f"{library.config.name}: {after}, unchanged")
     return True
 
 

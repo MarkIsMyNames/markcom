@@ -396,6 +396,15 @@ wheels = [
 ]
 
 [[package]]
+name = "github-action-utils"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c2/db/411ca7d35ae52a20397ac53c3e78ec1e903f1e545c84a00d5462e6b88a79/github_action_utils-2.0.0.tar.gz", hash = "sha256:4e5c3dc3df2ba976eeb3b9383bfba547ab8d7318a0f941c276ff766668b5754e", size = 105485, upload-time = "2026-10-20T07:03:27.73Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bf/c1/87da647964ad99b24aa0c8ac0751aa08e3c1b7e4327859e104a99f912c31/github_action_utils-2.0.0-py3-none-any.whl", hash = "sha256:1ad4fbde49f287e32b586728c90b84da222aa9a348a61bbfe159a7db60389e96", size = 21945, upload-time = "2026-10-20T07:03:26.69Z" },
+]
+
+[[package]]
 name = "gitpython"
 version = "3.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1027,6 +1036,7 @@ name = "release-tools"
 version = "0.2.2"
 source = { editable = "." }
 dependencies = [
+    { name = "github-action-utils" },
     { name = "gitpython" },
     { name = "markcom" },
     { name = "semver" },
@@ -1045,6 +1055,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "github-action-utils", specifier = ">=2.0" },
     { name = "gitpython", specifier = ">=3.2.1" },
     { name = "markcom", git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.5.1" },
     { name = "semver", specifier = ">=3.0" },
