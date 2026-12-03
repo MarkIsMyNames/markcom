@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from markcom.commands import CommandRunner, SubprocessRunner
+from markcom.commands import CommandFailedError, CommandRunner, SubprocessRunner
 
 PYTHON: str = sys.executable
 MISSING: str = "markcom-no-such-command"
@@ -125,3 +125,8 @@ def test_background_kills_process_ignoring_terminate(runner: CommandRunner, pid_
     ):
         pid: int = read_pid(pid_fifo)
     assert not is_running(pid)
+
+
+def test_check_returncode_raises_command_failed_on_nonzero_exit(runner: CommandRunner) -> None:
+    with pytest.raises(CommandFailedError):
+        runner.run([PYTHON, "-c", "raise SystemExit(3)"]).check_returncode()
