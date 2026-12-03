@@ -1,12 +1,20 @@
 import { checkInvalidTranslations, checkMissingTranslations } from '@lingual/i18n-check';
 import { escape as escapeHtml } from 'es-toolkit';
+import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes } from 'parse5';
 import type { IndexHtmlTransformContext, Plugin } from 'vite';
 import { flattenLocale, lookupString, type LocaleRecord, type LocaleSet } from './locales.js';
 
 const HTML_PLACEHOLDER: RegExp = /\{\{[\w:.]+\}\}/g;
-const TEXT_BETWEEN_TAGS: RegExp = /(?<=>)[^<>]+(?=<)/g;
-const TEXT_ATTRIBUTE: RegExp =
-  /(?<= (?:content|title|alt|aria-label|aria-description|placeholder)=")[^"]*(?=")/g;
+const TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'content',
+  'title',
+  'alt',
+  'aria-label',
+  'aria-description',
+  'placeholder',
+]);
+// Code, not text a reader sees.
+const CODE_ELEMENTS: ReadonlySet<string> = new Set(['script', 'style']);
 const HEX_COLOUR: RegExp = /#[0-9a-f]{3,8}\b/gi;
 // Storybook and Vitest serve their own HTML through the same Vite config.
 const SITE_HTML_PATH: string = '/index.html';
@@ -37,14 +45,26 @@ function findInvalidTranslations(defaultLocale: LocaleRecord, locale: LocaleReco
     .map(({ key }: { key: string }): string => key);
 }
 
-function findLiteralHtmlText(html: string): string[] {
-  const betweenTags: string[] = [...html.matchAll(TEXT_BETWEEN_TAGS)].map(
-    ([text]: RegExpExecArray): string => text,
-  );
-  const inAttributes: string[] = [...html.matchAll(TEXT_ATTRIBUTE)]
-    .map(([value]: RegExpExecArray): string => value)
+type HtmlNode = DefaultTreeAdapterTypes.ChildNode;
+
+function textOf(node: HtmlNode): string[] {
+  if (defaultTreeAdapter.isTextNode(node)) {
+    return [node.value];
+  }
+  if (!defaultTreeAdapter.isElementNode(node) || CODE_ELEMENTS.has(node.tagName)) {
+    return [];
+  }
+  const attributes: string[] = node.attrs
+    .filter(({ name }: { name: string }): boolean => TEXT_ATTRIBUTES.has(name))
+    .map(({ value }: { value: string }): string => value)
     .filter((value: string): boolean => !ALLOWED_META_CONTENT.has(value));
-  return [...betweenTags, ...inAttributes]
+  const children: HtmlNode[] = defaultTreeAdapter.getChildNodes(node);
+  return [...attributes, ...children.flatMap(textOf)];
+}
+
+function findLiteralHtmlText(html: string): string[] {
+  return parse(html)
+    .childNodes.flatMap(textOf)
     .map((text: string): string => text.replace(HTML_PLACEHOLDER, '').trim())
     .filter((text: string): boolean => text !== '');
 }

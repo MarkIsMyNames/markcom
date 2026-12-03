@@ -3,6 +3,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from git import GitCommandError, Repo
+from github_action_utils import echo, error, set_output
 from markcom.config import ConfigError
 from markcom.runner import run
 from markcom.secrets import NoSecrets
@@ -18,7 +19,6 @@ from release_tools.libraries import (
     VersionError,
     load_libraries,
 )
-from release_tools.report import error, say, set_output
 
 PUSH_HEAD_TO_MAIN: str = f"{HEAD}:{MAIN}"
 # set by release.yml, one label per line
@@ -94,11 +94,11 @@ def _release(config: ToolConfig, _secrets: NoSecrets) -> None:
         if (version := _next_version(repo, library, level)) is not None
     ]
     if not releases:
-        say("nothing to release")
+        echo("nothing to release")
         return
     set_output(TAGS_OUTPUT, TAG_SEPARATOR.join(_publish(repo, releases, config)))
     for library, version in releases:
-        say(f"released {library.config.name} {version}")
+        echo(f"released {library.config.name} {version}")
 
 
 def main() -> int:

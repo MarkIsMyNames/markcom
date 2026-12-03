@@ -230,7 +230,10 @@ def test_released_tags_go_to_github_output(released, github_output):
     new = bumped(declared(released, "markcom"), "patch")
     released.push_to_main(lambda: released.append(CODE, "\n# x\n"))
     assert main() == os.EX_OK
-    assert github_output.read_text(encoding="utf-8") == f"tags=markcom-v{new}\n"
+    lines = github_output.read_text(encoding="utf-8").splitlines()
+    # GitHub's multiline form: name<<delimiter, value, delimiter
+    assert lines[0].startswith("tags<<")
+    assert lines[1] == f"markcom-v{new}"
 
 
 @pytest.mark.usefixtures("labels")
