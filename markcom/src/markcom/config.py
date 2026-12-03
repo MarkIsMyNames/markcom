@@ -12,7 +12,6 @@ class StrictModel(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
-# JSON another program writes: fields it adds later are ignored, not refused.
 class ExternalModel(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore", frozen=True)
 
