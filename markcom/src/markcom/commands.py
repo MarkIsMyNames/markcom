@@ -1,13 +1,17 @@
 import logging
 import subprocess
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from datetime import timedelta
 from types import TracebackType
 from typing import override
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+# Callers type results and failures without importing subprocess (ruff S404).
+type CommandResult = subprocess.CompletedProcess[str]
+CommandFailedError = subprocess.CalledProcessError
 
 
 class BackgroundProcess(AbstractContextManager[None]):
@@ -46,9 +50,7 @@ class BackgroundProcess(AbstractContextManager[None]):
 class CommandRunner(ABC):
     # never raises: caller reads returncode or calls check_returncode()
     @abstractmethod
-    def run(
-        self, args: Sequence[str], stdin_text: str | None = None
-    ) -> subprocess.CompletedProcess[str]: ...
+    def run(self, args: Sequence[str], stdin_text: str | None = None) -> CommandResult: ...
 
     # terminated on leaving the with block, killed after stop_timeout
     @abstractmethod
@@ -64,12 +66,10 @@ class SubprocessRunner(CommandRunner):
         self._environment: dict[str, str] = dict(environment)
 
     @override
-    def run(
-        self, args: Sequence[str], stdin_text: str | None = None
-    ) -> subprocess.CompletedProcess[str]:
+    def run(self, args: Sequence[str], stdin_text: str | None = None) -> CommandResult:
         self._check_allowed(args)
         logger.info("Running %s", args[0])
-        completed: subprocess.CompletedProcess[str] = subprocess.run(
+        completed: CommandResult = subprocess.run(
             args,
             input=stdin_text,
             env=self._environment,
@@ -91,3 +91,7 @@ class SubprocessRunner(CommandRunner):
         if args[0] not in self._programs:
             not_allowed: str = f"{args[0]} is not one of the programs this runner may start"
             raise PermissionError(not_allowed)
+
+
+# Builds a runner allowed to start only the given programs.
+type RunnerFactory = Callable[[frozenset[str]], CommandRunner]

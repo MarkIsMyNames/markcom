@@ -40,7 +40,7 @@ Import from each module, such as `from markcom.runner import run`. The package i
 | `markcom.logs` | `configure_logging` | none | Sets the log level and markcom's log format, replacing any earlier set-up. `run` calls it. | `configure_logging("INFO")` |
 | `markcom.config` | `BaseAppConfig` | none | Base for an app's `config.json` model, with `log_level`. Every field is required, unknown keys are rejected, and the model is immutable. | `class AppConfig(BaseAppConfig): poll_sec: int` |
 | `markcom.secrets` | `BaseSecrets`, `NoSecrets` | none | Base for secrets. Each field comes from its upper-case variable: the environment first, then the `.env` beside `config.json`. `NoSecrets` reads none and ignores `.env`. | `class AppSecrets(BaseSecrets): api_token: SecretStr` |
-| `markcom.commands` | `CommandRunner`, `SubprocessRunner`, `BackgroundProcess` | none | Runs programs from argument lists, never through a shell. Starts only the programs it was built with (else `PermissionError`), finds them on its given environment's `PATH`, and passes the child only that environment. `run` returns the `CompletedProcess` with stdout and stderr and never raises on a non-zero exit; call `check_returncode()` for that. `run_in_background` runs a program for a `with` block, then terminates it, killing it after `stop_timeout`. | `SubprocessRunner(frozenset({"pnpm"}), {"PATH": os.environ["PATH"]}).run(["pnpm", "install", "--frozen-lockfile"])` |
+| `markcom.commands` | `CommandRunner`, `SubprocessRunner`, `BackgroundProcess`, `CommandResult`, `CommandFailedError`, `RunnerFactory` | none | Runs programs from argument lists, never through a shell. Starts only the programs it was built with (else `PermissionError`), finds them on its given environment's `PATH`, and passes the child only that environment. `run` returns the `CompletedProcess` with stdout and stderr and never raises on a non-zero exit; call `check_returncode()` for that, which raises `CommandFailedError` (`subprocess.CalledProcessError`). `CommandResult` and `CommandFailedError` let callers type results and catch failures without importing `subprocess`; `RunnerFactory` types a function that builds a runner for a set of programs. `run_in_background` runs a program for a `with` block, then terminates it, killing it after `stop_timeout`. | `SubprocessRunner(frozenset({"pnpm"}), {"PATH": os.environ["PATH"]}).run(["pnpm", "install", "--frozen-lockfile"])` |
 | `markcom.notifier` | `FreedesktopNotifier`, `Notifier`, `Urgency` | `desktop` | Sends Linux desktop notifications over D-Bus from any thread. `send` returns at once; a failed send is logged, never raised. Give it the app's `.desktop` file ID so KDE Plasma keeps expired notifications in its history. | `FreedesktopNotifier("App", icon, "org.example.App")` |
 | `markcom.tray` | `Tray`, `TrayAction`, `TrayNotifications` | `window` | Tray icon. Left click opens or closes its target; right click shows its actions and Quit. While entered, ERROR log records become notifications for `error_display_sec`, CRITICAL ones stay until dismissed, and each adds to the badge. | `with Tray(app, icon, TrayNotifications(notifier, 8), window, [TrayAction("Sync", sync)]): app.exec()` |
 | `markcom.window` | `WebWindow` | `window` | Shows a web frontend in its own QtWebEngine window, as the tray's target. Each open starts a new process and shows the window once the page loads or fails; each close ends it, freeing its memory. Keeps size and maximised state in `~/.config/markcom/<title>.conf`; keeps no cookies or site storage; downloads nothing. The extra pulls in Qt and WebEngine, about 260 MB on Linux. | `WebWindow("App", url, icon)` |
@@ -50,25 +50,28 @@ Import from each module, such as `from markcom.runner import run`. The package i
 
 ### @markcom/i18n
 
-| Import | What it does |
-|---|---|
-| `@markcom/i18n` | Locale lookup and browser-language detection (`LocaleSet`, `lookupString`) |
-| `@markcom/i18n/i18next` | i18next set-up (`createI18n`) |
-| `@markcom/i18n/vite` | The `index.html` locale plugin, which also checks every locale file at build time (`localeHtmlPlugin`) |
-| `@markcom/i18n/react-router` | `/<lang>/` routing (`languageRoutes`) |
-| `@markcom/i18n/vitest-setup` | A Vitest setup file in which `t()` returns each key unchanged |
+Each entry point is a separate import, so a site loads only what it uses. Types take the site's language codes (`Lang`) and locale file shape (`Locale`).
+
+| Import | Export | What it does | Example |
+|---|---|---|---|
+| `@markcom/i18n` | `LocaleSet` | A site's languages and their locale files; the default locale holds the full key set. `detectLang` picks the best supported language from the browser's preferences, else the default. `localeFor` throws for an unknown language. `isLocaleKey` is true for a key of the default locale. | `new LocaleSet({ en, ga }, 'en')` |
+| `@markcom/i18n` | `lookupString`, `leafKeys`, `flattenLocale` | Read a locale by dotted key path. `lookupString` throws if the key is missing or not a string. | `lookupString(en, 'home.title')` |
+| `@markcom/i18n/i18next` | `createI18n` | Returns a ready i18next instance for React, serving every locale and starting in the default language. | `const i18n = await createI18n(locales)` |
+| `@markcom/i18n/vite` | `localeHtmlPlugin` | Vite plugin. Fills `{{t:key}}` placeholders in `index.html` from the default locale and `{{name}}` ones from `values`, HTML-escaped; `{{lang}}` is the default language. Stops `vite` and `vite build` when a locale file is incomplete, a placeholder has no value, or `index.html` has text or colours outside placeholders. | `localeHtmlPlugin({ locales, values: new Map([['themeColour', '#123456']]) })` |
+| `@markcom/i18n/react-router` | `languageRoutes` | The `/<lang>/` route. A supported language switches i18next and `<html lang>` before rendering; a missing or unsupported one redirects to the detected language. | `languageRoutes({ locales, i18n, rootPath: '/', preferredLanguages: () => navigator.languages, documentElement: document.documentElement, layout: Layout, children })` |
+| `@markcom/i18n/vitest-setup` | none | Vitest setup file in which `t()` returns each key unchanged, so tests assert keys, not wording. | `setupFiles: ['@markcom/i18n/vitest-setup']` |
 
 ### @markcom/web-config
 
-| Import | What it does |
-|---|---|
-| `@markcom/web-config/eslint` | ESLint settings (`createEslintConfig`) |
-| `@markcom/web-config/prettier` | Prettier settings |
-| `@markcom/web-config/tsconfig.json` | TypeScript settings to extend |
-| `@markcom/web-config/vitest` | Vitest coverage settings (`coverageGate`) |
-| `@markcom/web-config/playwright` | Playwright settings (`createPlaywrightConfig`) |
-| `@markcom/web-config/story-screenshots` | The test that screenshots every Storybook story (`testStoryScreenshots`) |
-| `@markcom/web-config/storybook` | Storybook settings (`createStorybookConfig`) |
+| Import | Export | What it does | Example |
+|---|---|---|---|
+| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
+| `@markcom/web-config/prettier` | default | Prettier settings. | `"prettier": "@markcom/web-config/prettier"` in `package.json` |
+| `@markcom/web-config/tsconfig.json` | none | Strictest TypeScript settings to extend. | `"extends": "@markcom/web-config/tsconfig.json"` |
+| `@markcom/web-config/vitest` | `coverageGate` | Vitest `test.coverage`: V8 coverage that fails below 85% for lines, branches, functions and statements. | `coverage: coverageGate({ include: ['src/**'], exclude: ['src/**/*.stories.tsx'] })` |
+| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself; `test.only` fails in CI. | `export default createPlaywrightConfig()` |
+| `@markcom/web-config/story-screenshots` | `testStoryScreenshots` | Playwright test that screenshots every Storybook story, full page, against its baseline in `visual/__snapshots__`. | `testStoryScreenshots()` in `visual/stories.spec.ts` |
+| `@markcom/web-config/storybook` | `createStorybookConfig` | Storybook config for `src/**/*.stories.tsx` with the a11y, Vitest and pseudo-states addons, telemetry off and the backgrounds toolbar off. | `export default createStorybookConfig() satisfies StorybookConfig` |
 
 ## Commands
 
