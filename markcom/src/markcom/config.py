@@ -12,6 +12,11 @@ class StrictModel(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
+# JSON another program writes: fields it adds later are ignored, not refused.
+class ExternalModel(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore", frozen=True)
+
+
 def _check_log_level(level: str) -> str:
     if level not in logging.getLevelNamesMapping():
         unknown: str = f"unknown log level {level!r}"
