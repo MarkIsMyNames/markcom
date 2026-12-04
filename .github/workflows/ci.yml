@@ -37,8 +37,9 @@ jobs:
         run: uv run mypy src
       - name: Language security scanner
         run: uv run bandit -q -r src -c pyproject.toml
+      # PyPI sometimes answers slower than the default 15 s
       - name: Dependency audit
-        run: uv run pip-audit --skip-editable
+        run: uv run pip-audit --skip-editable --timeout 60
       - name: Tests with coverage gate
         run: uv run pytest -q
       # private session bus, so fake service can own org.freedesktop.Notifications
