@@ -2,12 +2,13 @@ import json
 from pathlib import Path
 
 import pytest
-from pydantic import HttpUrl
+from pydantic import HttpUrl, ValidationError
 
 from markcom.config import (
     CONFIG_PATH,
     BaseAppConfig,
     ConfigError,
+    ExternalModel,
     LogFormat,
     MarkcomConfig,
     StrictModel,
@@ -93,3 +94,20 @@ def test_accepts_a_valid_log_format(tmp_path):
 def test_rejects_an_invalid_log_format(tmp_path, log_format):
     with pytest.raises(ConfigError):
         load_config(write(tmp_path, {"log_format": log_format}), FormatConfig)
+
+
+class ExternalRelease(ExternalModel):
+    tag_name: str
+
+
+def test_external_model_ignores_fields_it_does_not_name() -> None:
+    release: ExternalRelease = ExternalRelease.model_validate_json(
+        '{"tag_name": "v1", "draft": false}'
+    )
+    assert release == ExternalRelease(tag_name="v1")
+
+
+def test_external_model_is_immutable() -> None:
+    release: ExternalRelease = ExternalRelease(tag_name="v1")
+    with pytest.raises(ValidationError):
+        release.tag_name = "v2"
