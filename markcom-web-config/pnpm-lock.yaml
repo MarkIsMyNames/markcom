@@ -6,7 +6,7 @@ settings:
 
 overrides:
   minimatch: ^11.0.10
-  glob: ^14.0.7
+  glob: ^15.0.0
   cross-spawn: ^7.1.2
 
 importers:
