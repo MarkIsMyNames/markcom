@@ -1,0 +1,5 @@
+{
+  "max_function_lines": 60,
+  "min_assertions": 2,
+  "banned_calls": ["strcmp", "strcpy", "strcat", "strlen", "sprintf", "vsprintf", "gets", "atoi", "atol"]
+}

@@ -7,7 +7,7 @@ from typing import Final
 import tree_sitter_c
 from tree_sitter import Language, Node, Parser
 
-from markcom.critical.settings import CriticalSettings
+from markcom.critical.settings import CriticalSettings, FixedRules
 
 C_LANGUAGE: Final = Language(tree_sitter_c.language())
 UPPERCASE_RE: Final = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -33,16 +33,6 @@ IFNDEF: Final = "#ifndef"
 CONST: Final = "const"
 EXTERN: Final = "extern"
 AND: Final = "&&"
-CHECK_NAMES: Final = (
-    "loop_bounds",
-    "dynamic_calls",
-    "assertions",
-    "globals",
-    "preprocessor",
-    "pointers",
-    "parse",
-    "stale_allowlist",
-)
 
 
 @dataclass(frozen=True)
@@ -132,9 +122,12 @@ def _is_forever(loop: Node) -> bool:
 class SourceChecker:
     files: tuple[SourceFile, ...]
     settings: CriticalSettings
+    rules: FixedRules
 
     @staticmethod
-    def parse(paths: Sequence[Path], root: Path, settings: CriticalSettings) -> "SourceChecker":
+    def parse(
+        paths: Sequence[Path], root: Path, settings: CriticalSettings, rules: FixedRules
+    ) -> "SourceChecker":
         parser = Parser(C_LANGUAGE)
         return SourceChecker(
             tuple(
@@ -146,6 +139,7 @@ class SourceChecker:
                 for path in sorted(paths)
             ),
             settings,
+            rules,
         )
 
     def _defined(self) -> set[str]:
@@ -166,13 +160,28 @@ class SourceChecker:
             and not (_is_forever(loop) and name in super_loops)
         ]
 
-    def dynamic_calls(self) -> list[str]:
-        banned = set(self.settings.dynamic_calls)
+    def _calls_to(self, names: Sequence[str]) -> list[str]:
+        banned = set(names)
         return [
             f"{_line(source, call)}: calls {name}"
             for source in self.files
             for call, name in _calls(source.root)
             if name in banned
+        ]
+
+    def dynamic_calls(self) -> list[str]:
+        return self._calls_to(self.settings.dynamic_calls)
+
+    def banned_calls(self) -> list[str]:
+        return self._calls_to(self.rules.banned_calls)
+
+    def function_length(self) -> list[str]:
+        return [
+            f"{_line(source, function)}: {_declared_name(function)} is {length} lines"
+            for source in self.files
+            for function in _functions(source)
+            for length in (function.end_point.row - function.start_point.row + 1,)
+            if length > self.rules.max_function_lines
         ]
 
     def assertions(self) -> list[str]:
@@ -184,7 +193,7 @@ class SourceChecker:
             for function in _functions(source)
             for name in (_declared_name(function),)
             for count in (sum(callee in names for _, callee in _calls(function)),)
-            if count < self.settings.min_assertions and name not in exempt
+            if count < self.rules.min_assertions and name not in exempt
         ]
 
     def _mutable_globals(self, source: SourceFile) -> Iterator[tuple[Node, str]]:
@@ -331,12 +340,14 @@ def _takes_address(node: Node) -> bool:
 
 
 def check_sources(
-    paths: Sequence[Path], root: Path, settings: CriticalSettings
+    paths: Sequence[Path], root: Path, settings: CriticalSettings, rules: FixedRules
 ) -> dict[str, list[str]]:
-    checker = SourceChecker.parse(paths, root, settings)
+    checker = SourceChecker.parse(paths, root, settings, rules)
     return {
         "loop_bounds": checker.loop_bounds(),
+        "function_length": checker.function_length(),
         "dynamic_calls": checker.dynamic_calls(),
+        "banned_calls": checker.banned_calls(),
         "assertions": checker.assertions(),
         "globals": checker.globals(),
         "preprocessor": checker.preprocessor(),

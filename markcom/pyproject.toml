@@ -30,7 +30,6 @@ nicegui = [
 ]
 # NASA Power of Ten and MISRA C checks; needs cppcheck on PATH
 critical = [
-    "pyyaml>=6.0",
     "tree-sitter>=0.25",
     "tree-sitter-c>=0.24",
 ]
@@ -49,7 +48,6 @@ dev = [
     "pytest-cov>=7.0",
     "pytest-qt>=4.5",
     "ruff>=0.17",
-    "types-pyyaml>=6.0",
 ]
 
 [build-system]

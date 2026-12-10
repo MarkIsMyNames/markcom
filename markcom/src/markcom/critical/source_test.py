@@ -1,6 +1,7 @@
 import pytest
 
 from markcom.critical.samples_test import SETTINGS, make_settings
+from markcom.critical.settings import FixedRules, load_fixed_rules
 from markcom.critical.source import check_sources
 
 ALLOWLISTED = (
@@ -10,12 +11,14 @@ ALLOWLISTED = (
 )
 
 
-def findings(tmp_path, source, name="planted.c", settings=None, extra=ALLOWLISTED):
+def findings(tmp_path, source, name="planted.c", settings=None, rules=None):
     path = tmp_path / name
     path.write_text(source, encoding="utf-8")
     keep = tmp_path / "kept.c"
-    keep.write_text(extra + "static int kept;\n", encoding="utf-8")
-    return check_sources([path, keep], tmp_path, settings or make_settings())
+    keep.write_text(ALLOWLISTED + "static int kept;\n", encoding="utf-8")
+    return check_sources(
+        [path, keep], tmp_path, settings or make_settings(), rules or load_fixed_rules()
+    )
 
 
 @pytest.mark.parametrize(
@@ -174,3 +177,47 @@ def test_stale_allowlist_entries_are_findings(tmp_path, allowlist):
 def test_clean_code_has_no_findings(tmp_path):
     source = "static int twice(int x) { CHECK(x > 0); CHECK(x < LIMIT); return x * 2; }"
     assert all(found == [] for found in findings(tmp_path, source).values())
+
+
+def test_fixed_rules_are_power_of_ten():
+    rules = load_fixed_rules()
+    assert (rules.max_function_lines, rules.min_assertions) == (60, 2)
+
+
+def test_function_length_detects_planted(tmp_path):
+    source = "int f(int x) {\n" + "  x++;\n" * 60 + "  return x;\n}\n"
+    assert findings(tmp_path, source)["function_length"] != []
+
+
+def test_function_length_passes_short_functions(tmp_path):
+    assert findings(tmp_path, "int f(int x) {\n  return x;\n}\n")["function_length"] == []
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "strcmp(a, b)",
+        "strcpy(a, b)",
+        "strcat(a, b)",
+        "strlen(a)",
+        "sprintf(a, b)",
+        "vsprintf(a, b, c)",
+        "gets(a)",
+        "atoi(a)",
+        "atol(a)",
+    ],
+)
+def test_banned_calls_detects_planted(tmp_path, call):
+    source = f"void f(char *a, char *b, int c) {{ (void){call}; }}"
+    assert findings(tmp_path, source)["banned_calls"] != []
+
+
+def test_banned_calls_passes_bounded_calls(tmp_path):
+    source = "void f(char *a, char *b) { (void)strncmp(a, b, 4U); }"
+    assert findings(tmp_path, source)["banned_calls"] == []
+
+
+def test_min_assertions_comes_from_the_rules(tmp_path):
+    rules = FixedRules(max_function_lines=60, min_assertions=1, banned_calls=[])
+    source = "int f(int x) { CHECK(x > 0); return x; }"
+    assert findings(tmp_path, source, rules=rules)["assertions"] == []
