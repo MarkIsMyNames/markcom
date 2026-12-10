@@ -57,9 +57,10 @@ def test_dynamic_calls_detects_planted(tmp_path, source):
     assert findings(tmp_path, source)["dynamic_calls"] != []
 
 
-def test_dynamic_calls_covers_pinned_tasks(tmp_path):
-    source = "void f(void) { xTaskCreatePinnedToCore(0, 0, 0, 0, 0, 0, 0); }"
-    assert findings(tmp_path, source)["dynamic_calls"] != []
+def test_dynamic_calls_uses_the_setting(tmp_path):
+    source = "void f(void) { pool_take(); }"
+    settings = make_settings(dynamic_calls=["pool_take"])
+    assert findings(tmp_path, source, settings=settings)["dynamic_calls"] != []
 
 
 def test_assertions_detects_planted(tmp_path):

@@ -46,7 +46,7 @@ def test_empty_source_glob_raises(project):
     [
         {k: v for k, v in SETTINGS.items() if k != "allowlists"},
         {**SETTINGS, "surprise": 1},
-        {**SETTINGS, "dynamic_calls": []},
+        {**SETTINGS, "max_function_lines": 80},
         {**SETTINGS, "allowlists": {**SETTINGS["allowlists"], "extra": []}},
     ],
 )

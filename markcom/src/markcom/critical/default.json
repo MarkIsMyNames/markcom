@@ -12,18 +12,6 @@
     "atoi",
     "atol"
   ],
-  "dynamic_calls": [
-    "xTaskCreate",
-    "xTaskCreatePinnedToCore",
-    "xQueueCreate",
-    "xTimerCreate",
-    "xSemaphoreCreateBinary",
-    "xSemaphoreCreateMutex",
-    "xSemaphoreCreateCounting",
-    "xEventGroupCreate",
-    "xStreamBufferCreate",
-    "xMessageBufferCreate"
-  ],
   "assertion_names": [
     "CHECK",
     "configASSERT"

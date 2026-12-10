@@ -15,6 +15,7 @@ class Allowlists(StrictModel):
 
 class CriticalSettings(StrictModel):
     sources: list[str]
+    dynamic_calls: list[str]
     allowlists: Allowlists
 
 
@@ -22,7 +23,6 @@ class FixedRules(StrictModel):
     max_function_lines: int
     min_assertions: int
     banned_calls: list[str]
-    dynamic_calls: list[str]
     assertion_names: list[str]
     assertion_define: str
     assertion_header: str

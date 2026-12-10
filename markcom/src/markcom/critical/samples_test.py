@@ -3,6 +3,7 @@ from markcom.critical.settings import CriticalSettings
 ASSERTION_DEFINE = "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
 SETTINGS = {
     "sources": ["src/*.c", "src/*.h"],
+    "dynamic_calls": ["xTaskCreate", "xTaskCreatePinnedToCore", "xQueueCreate"],
     "allowlists": {
         "super_loops": ["task_run"],
         "callbacks": ["on_event"],

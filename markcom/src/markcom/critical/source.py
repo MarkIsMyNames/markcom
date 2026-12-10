@@ -170,7 +170,7 @@ class SourceChecker:
         ]
 
     def dynamic_calls(self) -> list[str]:
-        return self._calls_to(self.rules.dynamic_calls)
+        return self._calls_to(self.settings.dynamic_calls)
 
     def banned_calls(self) -> list[str]:
         return self._calls_to(self.rules.banned_calls)
