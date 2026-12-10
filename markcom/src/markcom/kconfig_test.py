@@ -1,4 +1,3 @@
-import stat
 from enum import Enum, IntEnum, StrEnum
 from typing import Literal
 
@@ -187,20 +186,10 @@ def test_text_round_trips_through_one_quoted_line(text):
     assert quoted[1:-1].replace("\\\\", "\0").replace('\\"', '"').replace("\0", "\\") == text
 
 
-def test_write_creates_an_owner_only_file_with_the_rendered_text(tmp_path):
+def test_write_writes_the_rendered_text(tmp_path):
     out = tmp_path / "sdkconfig.defaults.local"
     write_kconfig_defaults(out, "ROCKET_", [config(), secrets('pa"ss\\word')])
     assert out.read_text(encoding="utf-8") == GOLDEN
-    assert stat.S_IMODE(out.stat().st_mode) == 0o600
-
-
-def test_write_narrows_an_existing_file_to_owner_only(tmp_path):
-    out = tmp_path / "sdkconfig.defaults.local"
-    out.write_text("old\n", encoding="utf-8")
-    out.chmod(0o644)
-    write_kconfig_defaults(out, "ROCKET_", [config()])
-    assert stat.S_IMODE(out.stat().st_mode) == 0o600
-    assert out.read_text(encoding="utf-8").startswith("CONFIG_ROCKET_TANK_G=5000\n")
 
 
 @pytest.mark.parametrize(

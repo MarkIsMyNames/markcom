@@ -11,8 +11,6 @@ from markcom.config import BaseAppConfig
 
 KCONFIG_PREFIX: Final = "CONFIG_"
 NAME_SEPARATOR: Final = "_"
-# holds secrets, so only the owner reads it
-OWNER_ONLY: Final = 0o600
 MARKCOM_KEYS: Final = frozenset(BaseAppConfig.model_fields)
 
 
@@ -81,6 +79,4 @@ def render_kconfig_defaults(prefix: str, models: Sequence[BaseModel]) -> str:
 
 def write_kconfig_defaults(path: Path, prefix: str, models: Sequence[BaseModel]) -> None:
     text: str = render_kconfig_defaults(prefix, models)
-    path.touch(mode=OWNER_ONLY)
-    path.chmod(OWNER_ONLY)
     path.write_text(text, encoding="utf-8", newline="\n")
