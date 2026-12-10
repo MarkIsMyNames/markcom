@@ -1,10 +1,9 @@
-from importlib.resources import files
 from pathlib import Path
 from typing import Final
 
 from markcom.config import StrictModel, load_config
 
-DEFAULTS: Final = Path(str(files(__package__).joinpath("default.json")))
+DEFAULTS: Final = Path(__file__).with_name("default.json")
 
 
 class Allowlists(StrictModel):
