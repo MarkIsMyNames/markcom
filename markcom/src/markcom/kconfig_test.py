@@ -144,7 +144,18 @@ def test_two_fields_with_one_name_raise(models):
         render_kconfig_defaults("P_", models)
 
 
-@pytest.mark.parametrize("value", [True, 1.5, None, [1], Shade.DARK])
+class Switches(BaseModel):
+    on: bool
+    off: bool
+
+
+def test_bools_render_as_y_or_not_set():
+    assert render_kconfig_defaults("P_", [Switches(on=True, off=False)]) == (
+        "CONFIG_P_ON=y\n# CONFIG_P_OFF is not set\n"
+    )
+
+
+@pytest.mark.parametrize("value", [1.5, None, [1], Shade.DARK])
 def test_unsupported_types_raise(value):
     with pytest.raises(TypeError):
         render_kconfig_defaults("P_", [Single[object](value=value)])

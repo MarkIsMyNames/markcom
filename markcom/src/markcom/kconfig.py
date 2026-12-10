@@ -26,17 +26,17 @@ def _quote(name: str, text: str) -> str:
     return f'"{escaped}"'
 
 
-def _render_value(name: str, value: object) -> str:
+def _render_line(name: str, value: object) -> str:
     plain: object = value.value if isinstance(value, Enum) else value
+    # bool before int: bool is a subclass of int
     if isinstance(plain, bool):
-        boolean: str = f"{name}: bool fields are not supported"
-        raise TypeError(boolean)
+        return f"{name}=y" if plain else f"# {name} is not set"
     if isinstance(plain, int):
-        return str(plain)
+        return f"{name}={plain}"
     if isinstance(plain, SecretStr):
-        return _quote(name, plain.get_secret_value())
+        return f"{name}={_quote(name, plain.get_secret_value())}"
     if isinstance(plain, str):
-        return _quote(name, plain)
+        return f"{name}={_quote(name, plain)}"
     unsupported: str = f"{name}: unsupported type {type(plain).__name__}"
     raise TypeError(unsupported)
 
@@ -52,7 +52,7 @@ def _settings(
         if isinstance(value, BaseModel):
             yield from _settings(f"{name}{NAME_SEPARATOR}", value, frozenset())
         else:
-            yield name, _render_value(name, value)
+            yield name, _render_line(name, value)
 
 
 def render_kconfig_defaults(prefix: str, models: Sequence[BaseModel]) -> str:
@@ -71,7 +71,7 @@ def render_kconfig_defaults(prefix: str, models: Sequence[BaseModel]) -> str:
     if clashes:
         clash: str = f"more than one field becomes {', '.join(clashes)}"
         raise ValueError(clash)
-    return "".join(f"{name}={value}\n" for name, value in settings)
+    return "".join(f"{line}\n" for _, line in settings)
 
 
 def write_kconfig_defaults(path: Path, prefix: str, models: Sequence[BaseModel]) -> None:
