@@ -8,14 +8,18 @@ class Allowlists(StrictModel):
     globals: list[str]
 
 
-class NasaSettings(StrictModel):
+class CriticalSettings(StrictModel):
+    sources: list[str]
+    cmake_files: list[str]
+    tidy_files: list[str]
+    required_flags: list[str]
+    required_tidy_checks: list[str]
     assertion_names: list[str]
     assertion_define: str
     assertion_header: str
-    banned_calls: list[str]
-    heap_calls: list[str]
     dynamic_calls: list[str]
-    init_suffix: str
+    banned_calls: list[str]
     max_function_lines: int
     min_assertions: int
+    cppcheck_args: list[str]
     allowlists: Allowlists

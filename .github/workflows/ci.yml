@@ -26,7 +26,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
       - name: Install dbus-run-session and Qt's system libraries
-        run: sudo apt-get update && sudo apt-get install --yes dbus-daemon libegl1
+        run: sudo apt-get update && sudo apt-get install --yes cppcheck dbus-daemon libegl1
       - name: Install dependencies (including dev and test)
         run: uv sync --locked
       - name: Lint

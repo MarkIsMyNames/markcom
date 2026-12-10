@@ -28,14 +28,16 @@ nicegui = [
     "uvicorn>=0.54",
     "wsproto>=1.3",
 ]
-# C rule checks; lizard measures function lengths
-nasa = [
-    "lizard>=1.17",
+# NASA Power of Ten and MISRA C checks; needs cppcheck on PATH
+critical = [
+    "pyyaml>=6.0",
+    "tree-sitter>=0.25",
+    "tree-sitter-c>=0.24",
 ]
 
 [dependency-groups]
 dev = [
-    "markcom[window,nicegui,nasa]",
+    "markcom[window,nicegui,critical]",
     "bandit>=1.9",
     "httpx>=0.28",
     "hypothesis>=6.170",
@@ -47,6 +49,7 @@ dev = [
     "pytest-cov>=7.0",
     "pytest-qt>=4.5",
     "ruff>=0.17",
+    "types-pyyaml>=6.0",
 ]
 
 [build-system]
@@ -108,8 +111,8 @@ enable_error_code = ["deprecated", "exhaustive-match", "explicit-override", "ign
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-# lizard ships no type hints
-module = ["lizard"]
+# tree-sitter-c ships no type hints
+module = ["tree_sitter_c"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
