@@ -34,6 +34,7 @@ dev = [
     "markcom[window,nicegui]",
     "bandit>=1.9",
     "httpx>=0.28",
+    "hypothesis>=6.170",
     "mypy>=2.4",
     "pip-audit>=2.10",
     "psutil>=7.2",
