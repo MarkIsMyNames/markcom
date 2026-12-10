@@ -1,4 +1,4 @@
-import unicodedata
+import json
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from enum import Enum
@@ -11,19 +11,24 @@ from markcom.config import BaseAppConfig
 
 KCONFIG_PREFIX: Final = "CONFIG_"
 NAME_SEPARATOR: Final = "_"
-CONTROL_CATEGORY: Final = "Cc"
 # holds secrets, so only the owner reads it
 OWNER_ONLY: Final = 0o600
 MARKCOM_KEYS: Final = frozenset(BaseAppConfig.model_fields)
 
 
+class KconfigNameClashError(ValueError): ...
+
+
+class UnprintableValueError(ValueError): ...
+
+
 def _quote(name: str, text: str) -> str:
-    if any(unicodedata.category(char) == CONTROL_CATEGORY for char in text):
+    if not text.isprintable():
         # name only: the value may be a secret
-        control: str = f"{name}: control character in value"
-        raise ValueError(control)
-    escaped: str = text.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
+        unprintable: str = f"{name}: unprintable character in value"
+        raise UnprintableValueError(unprintable)
+    # JSON escapes only \ and " in printable text, as Kconfig does
+    return json.dumps(text, ensure_ascii=False)
 
 
 def _render_line(name: str, value: object) -> str:
@@ -70,13 +75,12 @@ def render_kconfig_defaults(prefix: str, models: Sequence[BaseModel]) -> str:
     ]
     if clashes:
         clash: str = f"more than one field becomes {', '.join(clashes)}"
-        raise ValueError(clash)
+        raise KconfigNameClashError(clash)
     return "".join(f"{line}\n" for _, line in settings)
 
 
 def write_kconfig_defaults(path: Path, prefix: str, models: Sequence[BaseModel]) -> None:
-    # encoded before the file is touched, so an unencodable value leaves it as it was
-    encoded: bytes = render_kconfig_defaults(prefix, models).encode("utf-8")
+    text: str = render_kconfig_defaults(prefix, models)
     path.touch(mode=OWNER_ONLY)
     path.chmod(OWNER_ONLY)
-    path.write_bytes(encoded)
+    path.write_text(text, encoding="utf-8", newline="\n")

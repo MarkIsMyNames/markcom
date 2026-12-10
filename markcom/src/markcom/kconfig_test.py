@@ -8,7 +8,12 @@ from hypothesis import strategies as st
 from pydantic import BaseModel, SecretStr
 
 from markcom.config import BaseAppConfig
-from markcom.kconfig import render_kconfig_defaults, write_kconfig_defaults
+from markcom.kconfig import (
+    KconfigNameClashError,
+    UnprintableValueError,
+    render_kconfig_defaults,
+    write_kconfig_defaults,
+)
 from markcom.secrets import BaseSecrets
 
 
@@ -140,7 +145,7 @@ class Lower(BaseModel):
     ],
 )
 def test_two_fields_with_one_name_raise(models):
-    with pytest.raises(ValueError, match="CONFIG_P_X_"):
+    with pytest.raises(KconfigNameClashError):
         render_kconfig_defaults("P_", models)
 
 
@@ -161,15 +166,17 @@ def test_unsupported_types_raise(value):
         render_kconfig_defaults("P_", [Single[object](value=value)])
 
 
-@pytest.mark.parametrize("bad", ["a\nb", "a\tb", "a\x00b", "a\x7fb"])
-def test_control_characters_raise_without_showing_the_value(bad):
-    with pytest.raises(ValueError, match="WIFI_PASSWORD") as raised:
+@pytest.mark.parametrize(
+    "bad", ["a\nb", "a\tb", "a\x00b", "a\x7fb", "a\u00a0b", "a\u2028b", "a\u200bb", "a\ud800b"]
+)
+def test_unprintable_characters_raise_without_showing_the_value(bad):
+    with pytest.raises(UnprintableValueError) as raised:
         render_kconfig_defaults("P_", [secrets(bad)])
     assert bad not in str(raised.value)
 
 
 @given(
-    text=st.text(alphabet=st.characters(exclude_categories=("Cc", "Cs")), min_size=1),
+    text=st.text(min_size=1).filter(str.isprintable),
 )
 def test_text_round_trips_through_one_quoted_line(text):
     line = render_kconfig_defaults("P_", [Single[str](value=text)])
@@ -200,7 +207,7 @@ def test_write_narrows_an_existing_file_to_owner_only(tmp_path):
     ("model", "error"),
     [
         (Single[object](value=1.5), TypeError),
-        (Single[str](value="\ud800"), UnicodeEncodeError),
+        (Single[str](value="\ud800"), UnprintableValueError),
     ],
 )
 def test_bad_value_leaves_an_existing_file_unchanged(tmp_path, model, error):
