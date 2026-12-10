@@ -12,7 +12,7 @@ def run(tmp_path, source):
     path = tmp_path / "planted.c"
     path.write_text(source, encoding="utf-8")
     runner = SubprocessRunner(find_programs(), os.environ)
-    return check_misra(runner, [path], tmp_path, [])
+    return check_misra(runner, [path], tmp_path)
 
 
 @pytest.mark.parametrize(

@@ -170,7 +170,7 @@ class SourceChecker:
         ]
 
     def dynamic_calls(self) -> list[str]:
-        return self._calls_to(self.settings.dynamic_calls)
+        return self._calls_to(self.rules.dynamic_calls)
 
     def banned_calls(self) -> list[str]:
         return self._calls_to(self.rules.banned_calls)
@@ -185,7 +185,7 @@ class SourceChecker:
         ]
 
     def assertions(self) -> list[str]:
-        names = set(self.settings.assertion_names)
+        names = set(self.rules.assertion_names)
         exempt = set(self.settings.allowlists.assertion_exempt)
         return [
             f"{_line(source, function)}: {name} has {count} assertions"
@@ -263,9 +263,9 @@ class SourceChecker:
                 and CONSTANT_VALUE_RE.match(_text(value).strip()) is not None
             )
         if node.type == "preproc_function_def":
-            return source.name == self.settings.assertion_header and " ".join(
+            return source.name == self.rules.assertion_header and " ".join(
                 _text(node).split()
-            ) == " ".join(self.settings.assertion_define.split())
+            ) == " ".join(self.rules.assertion_define.split())
         return False
 
     def preprocessor(self) -> list[str]:

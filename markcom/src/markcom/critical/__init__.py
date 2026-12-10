@@ -25,7 +25,7 @@ def check_project(settings_path: Path) -> dict[str, list[str]]:
     sources = _matching(root, settings.sources)
     runner = SubprocessRunner(find_programs(), os.environ)
     findings = {
-        "misra": check_misra(runner, sources, root, settings.cppcheck_args),
+        "misra": check_misra(runner, sources, root),
         **check_sources(sources, root, settings, load_fixed_rules()),
     }
     return {check: found for check, found in findings.items() if found}

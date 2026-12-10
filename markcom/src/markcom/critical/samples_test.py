@@ -1,14 +1,8 @@
 from markcom.critical.settings import CriticalSettings
 
+ASSERTION_DEFINE = "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
 SETTINGS = {
     "sources": ["src/*.c", "src/*.h"],
-    "assertion_names": ["CHECK", "configASSERT"],
-    "assertion_define": (
-        "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
-    ),
-    "assertion_header": "check.h",
-    "dynamic_calls": ["xTaskCreate", "xQueueCreate"],
-    "cppcheck_args": [],
     "allowlists": {
         "super_loops": ["task_run"],
         "callbacks": ["on_event"],
@@ -30,7 +24,7 @@ static int32_t twice(int32_t x) {
 CLEAN_HEADER = "#ifndef TWICE_H\n#define TWICE_H\n#define LIMIT 4\n#endif\n"
 CHECK_HEADER = (
     "#ifndef CHECK_H\n#define CHECK_H\n"
-    "void check_failed(const char *file, int line);\n" + SETTINGS["assertion_define"] + "\n#endif\n"
+    "void check_failed(const char *file, int line);\n" + ASSERTION_DEFINE + "\n#endif\n"
 )
 
 

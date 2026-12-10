@@ -1,5 +1,33 @@
 {
   "max_function_lines": 60,
   "min_assertions": 2,
-  "banned_calls": ["strcmp", "strcpy", "strcat", "strlen", "sprintf", "vsprintf", "gets", "atoi", "atol"]
+  "banned_calls": [
+    "strcmp",
+    "strcpy",
+    "strcat",
+    "strlen",
+    "sprintf",
+    "vsprintf",
+    "gets",
+    "atoi",
+    "atol"
+  ],
+  "dynamic_calls": [
+    "xTaskCreate",
+    "xTaskCreatePinnedToCore",
+    "xQueueCreate",
+    "xTimerCreate",
+    "xSemaphoreCreateBinary",
+    "xSemaphoreCreateMutex",
+    "xSemaphoreCreateCounting",
+    "xEventGroupCreate",
+    "xStreamBufferCreate",
+    "xMessageBufferCreate"
+  ],
+  "assertion_names": [
+    "CHECK",
+    "configASSERT"
+  ],
+  "assertion_define": "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))",
+  "assertion_header": "check.h"
 }

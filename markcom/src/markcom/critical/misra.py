@@ -68,11 +68,10 @@ def _findings(runner: CommandRunner, command: Sequence[str], copies: dict[str, s
     ]
 
 
-def check_misra(
-    runner: CommandRunner, sources: Sequence[Path], root: Path, cppcheck_args: Sequence[str]
-) -> list[str]:
+def check_misra(runner: CommandRunner, sources: Sequence[Path], root: Path) -> list[str]:
     cppcheck = _cppcheck()
     script = _misra_script(cppcheck)
+    includes = [f"-I{folder}" for folder in sorted({source.parent for source in sources})]
     with tempfile.TemporaryDirectory() as scratch:
         copies: dict[str, str] = {}
         dumps: list[str] = []
@@ -82,15 +81,14 @@ def check_misra(
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, copy)
             copies[str(copy)] = relative.as_posix()
-            # the copy sits elsewhere, so its own folder's headers are passed in
+            # the copy sits elsewhere, so every source folder is an include path
             _dump(
                 runner,
                 [
                     str(cppcheck),
                     "--dump",
                     "--quiet",
-                    f"-I{source.parent}",
-                    *cppcheck_args,
+                    *includes,
                     str(copy),
                 ],
             )

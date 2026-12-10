@@ -44,9 +44,9 @@ def test_empty_source_glob_raises(project):
 @pytest.mark.parametrize(
     "content",
     [
-        {k: v for k, v in SETTINGS.items() if k != "dynamic_calls"},
+        {k: v for k, v in SETTINGS.items() if k != "allowlists"},
         {**SETTINGS, "surprise": 1},
-        {**SETTINGS, "max_function_lines": 80},
+        {**SETTINGS, "dynamic_calls": []},
         {**SETTINGS, "allowlists": {**SETTINGS["allowlists"], "extra": []}},
     ],
 )

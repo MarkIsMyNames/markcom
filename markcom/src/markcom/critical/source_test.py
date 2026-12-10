@@ -1,7 +1,7 @@
 import pytest
 
-from markcom.critical.samples_test import SETTINGS, make_settings
-from markcom.critical.settings import FixedRules, load_fixed_rules
+from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_settings
+from markcom.critical.settings import load_fixed_rules
 from markcom.critical.source import check_sources
 
 ALLOWLISTED = (
@@ -57,10 +57,9 @@ def test_dynamic_calls_detects_planted(tmp_path, source):
     assert findings(tmp_path, source)["dynamic_calls"] != []
 
 
-def test_dynamic_calls_uses_the_setting(tmp_path):
-    source = "void f(void) { pool_take(); }"
-    nasa = make_settings(dynamic_calls=["pool_take"])
-    assert findings(tmp_path, source, settings=nasa)["dynamic_calls"] != []
+def test_dynamic_calls_covers_pinned_tasks(tmp_path):
+    source = "void f(void) { xTaskCreatePinnedToCore(0, 0, 0, 0, 0, 0, 0); }"
+    assert findings(tmp_path, source)["dynamic_calls"] != []
 
 
 def test_assertions_detects_planted(tmp_path):
@@ -69,17 +68,14 @@ def test_assertions_detects_planted(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("source", "changes"),
+    "source",
     [
-        ("int f(int x) { CHECK(x > 0); if (x) { CHECK(x < 9); } return x; }", {}),
-        (
-            "int f(int x) { MY_ASSERT(x); MY_ASSERT(x); return x; }",
-            {"assertion_names": ["CHECK", "MY_ASSERT"]},
-        ),
+        "int f(int x) { CHECK(x > 0); if (x) { CHECK(x < 9); } return x; }",
+        "int f(int x) { configASSERT(x); CHECK(x < 9); return x; }",
     ],
 )
-def test_assertions_passes_asserted_and_configured(tmp_path, source, changes):
-    assert findings(tmp_path, source, settings=make_settings(**changes))["assertions"] == []
+def test_assertions_passes_asserted_functions(tmp_path, source):
+    assert findings(tmp_path, source)["assertions"] == []
 
 
 @pytest.mark.parametrize(
@@ -115,7 +111,7 @@ def test_globals_allows_constants_and_declarations(tmp_path):
         "#ifndef PLANTED_H\n#define OTHER_H\n#endif\n",
         "#pragma once\n",
         "#undef LIMIT\n",
-        SETTINGS["assertion_define"] + "\n",
+        ASSERTION_DEFINE + "\n",
     ],
 )
 def test_preprocessor_detects_planted(tmp_path, source):
@@ -127,7 +123,7 @@ def test_preprocessor_detects_planted(tmp_path, source):
     [
         ('#ifndef PLANTED_H\n#define PLANTED_H\n#include "x.h"\n#define LIMIT 10\n#endif\n', "p.h"),
         ("#define NEGATIVE (-1)\n#define RATE 0.5f\n", "planted.c"),
-        (SETTINGS["assertion_define"] + "\n", "check.h"),
+        (ASSERTION_DEFINE + "\n", "check.h"),
     ],
 )
 def test_preprocessor_allows_guard_constants_and_assertion(tmp_path, source, name):
@@ -215,9 +211,3 @@ def test_banned_calls_detects_planted(tmp_path, call):
 def test_banned_calls_passes_bounded_calls(tmp_path):
     source = "void f(char *a, char *b) { (void)strncmp(a, b, 4U); }"
     assert findings(tmp_path, source)["banned_calls"] == []
-
-
-def test_min_assertions_comes_from_the_rules(tmp_path):
-    rules = FixedRules(max_function_lines=60, min_assertions=1, banned_calls=[])
-    source = "int f(int x) { CHECK(x > 0); return x; }"
-    assert findings(tmp_path, source, rules=rules)["assertions"] == []
