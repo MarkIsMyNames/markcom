@@ -1,3 +1,4 @@
+import copy
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -6,6 +7,7 @@ from pathlib import Path
 from typing import Final
 
 import tree_sitter_c
+from safelint import DEFAULTS, SafetyEngine, Violation
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
 from markcom.critical.settings import CriticalSettings, FixedRules
@@ -46,16 +48,28 @@ class Capture(StrEnum):
 
 
 class Check(StrEnum):
+    SAFELINT = "safelint"
     LOOP_BOUNDS = "loop_bounds"
-    FUNCTION_LENGTH = "function_length"
-    DYNAMIC_CALLS = "dynamic_calls"
     BANNED_CALLS = "banned_calls"
-    ASSERTIONS = "assertions"
-    GLOBALS = "globals"
     PREPROCESSOR = "preprocessor"
     POINTERS = "pointers"
-    PARSE = "parse"
     STALE_ALLOWLIST = "stale_allowlist"
+
+
+class SafelintRule(StrEnum):
+    FUNCTION_LENGTH = "function_length"
+    GLOBAL_MUTATION = "global_mutation"
+    MISSING_ASSERTIONS = "missing_assertions"
+    DYNAMIC_ALLOCATION = "dynamic_allocation"
+
+
+# markcom's own checks are stricter where these overlap them
+SAFELINT_OFF: Final = (
+    "unbounded_loops",
+    "complex_macro",
+    "conditional_compilation",
+    "restricted_pointers",
+)
 
 
 C_LANGUAGE: Final = Language(tree_sitter_c.language())
@@ -119,6 +133,7 @@ PARSE_ERRORS: Final = Query(C_LANGUAGE, "[(ERROR) (MISSING)] @found")
 
 @dataclass(frozen=True)
 class SourceFile:
+    file: Path
     path: str
     name: str
     root: Node
@@ -247,6 +262,7 @@ class SourceChecker:
         return SourceChecker(
             tuple(
                 SourceFile(
+                    path,
                     path.relative_to(base, walk_up=True).as_posix(),
                     path.name,
                     parser.parse(path.read_bytes()).root_node,
@@ -285,40 +301,56 @@ class SourceChecker:
             if name in banned
         ]
 
-    def dynamic_calls(self) -> list[str]:
-        return self._calls_to(self.settings.dynamic_calls)
+    def _safelint_config(self) -> dict[str, object]:
+        config = copy.deepcopy(DEFAULTS)
+        rules = config["rules"]
+        for name in SAFELINT_OFF:
+            rules[name]["enabled"] = False
+        rules[SafelintRule.FUNCTION_LENGTH]["max_lines"] = self.rules.max_function_lines
+        rules[SafelintRule.MISSING_ASSERTIONS].update(
+            enabled=True,
+            min_assertions=self.rules.min_assertions,
+            test_functions_only=False,
+            assertion_calls_c=[*self.rules.assertion_names, *self.settings.assertion_names],
+        )
+        allocation = rules[SafelintRule.DYNAMIC_ALLOCATION]
+        allocation.update(
+            enabled=True,
+            allocation_calls_c=[*allocation["allocation_calls_c"], *self.settings.dynamic_calls],
+        )
+        return config
+
+    def _allowed(self, source: SourceFile, violation: Violation) -> bool:
+        allow = self.settings.allowlists
+        if violation.rule == SafelintRule.GLOBAL_MUTATION:
+            return any(
+                f"{source.name}:{name}" in allow.globals
+                for node, name in _mutable_globals(source)
+                if node.start_point.row + 1 == violation.lineno
+            )
+        if violation.rule == SafelintRule.MISSING_ASSERTIONS:
+            return any(
+                name in allow.assertion_exempt
+                for function, name in _functions(source.root)
+                if function.start_point.row + 1 <= violation.lineno <= function.end_point.row + 1
+            )
+        return False
+
+    def safelint(self) -> list[str]:
+        engine = SafetyEngine(self._safelint_config())
+        findings: list[str] = []
+        for source in self.files:
+            result = engine.check_file(str(source.file))
+            # suppressed findings still count: no inline suppressions
+            findings += [
+                f"{source.path}:{violation.lineno}: {violation.rule}: {violation.message}"
+                for violation in [*result.violations, *result.suppressed]
+                if not self._allowed(source, violation)
+            ]
+        return findings
 
     def banned_calls(self) -> list[str]:
         return self._calls_to(self.rules.banned_calls)
-
-    def function_length(self) -> list[str]:
-        return [
-            f"{_line(source, function)}: {name} is {length} lines"
-            for source in self.files
-            for function, name in _functions(source.root)
-            for length in (function.end_point.row - function.start_point.row + 1,)
-            if length > self.rules.max_function_lines
-        ]
-
-    def assertions(self) -> list[str]:
-        names = {*self.rules.assertion_names, *self.settings.assertion_names}
-        exempt = set(self.settings.allowlists.assertion_exempt)
-        return [
-            f"{_line(source, function)}: {name} has {count} assertions"
-            for source in self.files
-            for function, name in _functions(source.root)
-            for count in (sum(callee in names for _, callee in _calls(function)),)
-            if count < self.rules.min_assertions and name not in exempt
-        ]
-
-    def globals(self) -> list[str]:
-        allowed = set(self.settings.allowlists.globals)
-        return [
-            f"{_line(source, node)}: mutable file-scope {name}"
-            for source in self.files
-            for node, name in _mutable_globals(source)
-            if f"{source.name}:{name}" not in allowed
-        ]
 
     def _directive_allowed(self, source: SourceFile, node: Node) -> bool:
         if node.type == NodeType.PREPROC_DEF:
@@ -360,12 +392,6 @@ class SourceChecker:
             ]
         )
 
-    def parse_errors(self) -> list[str]:
-        return [
-            f"{_line(source, node)}: cannot parse {_text(node)!r}"
-            for source, node in self._each(PARSE_ERRORS)
-        ]
-
     def stale_allowlist(self) -> list[str]:
         defined = self._defined()
         allow = self.settings.allowlists
@@ -390,14 +416,10 @@ def check_sources(
 ) -> dict[str, list[str]]:
     checker = SourceChecker.parse(paths, base, settings, rules)
     return {
+        Check.SAFELINT: checker.safelint(),
         Check.LOOP_BOUNDS: checker.loop_bounds(),
-        Check.FUNCTION_LENGTH: checker.function_length(),
-        Check.DYNAMIC_CALLS: checker.dynamic_calls(),
         Check.BANNED_CALLS: checker.banned_calls(),
-        Check.ASSERTIONS: checker.assertions(),
-        Check.GLOBALS: checker.globals(),
         Check.PREPROCESSOR: checker.preprocessor(),
         Check.POINTERS: checker.pointers(),
-        Check.PARSE: checker.parse_errors(),
         Check.STALE_ALLOWLIST: checker.stale_allowlist(),
     }

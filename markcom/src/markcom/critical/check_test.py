@@ -29,7 +29,7 @@ def test_clean_project_has_no_findings(project):
 
 def test_broken_project_reports_failing_checks(project):
     (project / "src" / "bad.c").write_text("int counter;\n#if X\n#endif\n", encoding="utf-8")
-    assert {"misra", "globals", "preprocessor"} <= set(check_project(project / "critical.json"))
+    assert {"misra", "safelint", "preprocessor"} <= set(check_project(project / "critical.json"))
 
 
 def test_empty_source_glob_raises(project):
@@ -65,5 +65,5 @@ def test_settings_in_a_subfolder_reach_sources_above_it(project):
     )
     (project / "src" / "bad.c").write_text("int counter;\n", encoding="utf-8")
     found = check_project(project / "e2e" / "critical.json")
-    assert any(finding.startswith("../src/bad.c:") for finding in found["globals"])
+    assert any(finding.startswith("../src/bad.c:") for finding in found["safelint"])
     assert any(finding.startswith("../src/bad.c:") for finding in found["misra"])

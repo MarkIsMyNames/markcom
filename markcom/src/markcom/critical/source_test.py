@@ -11,6 +11,10 @@ ALLOWLISTED = (
 )
 
 
+def safelint_rules(result):
+    return {finding.split(": ")[1] for finding in result["safelint"]}
+
+
 def findings(tmp_path, source, name="planted.c", settings=None, rules=None):
     path = tmp_path / name
     path.write_text(source, encoding="utf-8")
@@ -54,24 +58,24 @@ def test_loop_bounds_passes_bounded_loops(tmp_path, source):
     ],
 )
 def test_dynamic_calls_detects_planted(tmp_path, source):
-    assert findings(tmp_path, source)["dynamic_calls"] != []
+    assert "dynamic_allocation" in safelint_rules(findings(tmp_path, source))
 
 
 def test_dynamic_calls_uses_the_setting(tmp_path):
     source = "void f(void) { pool_take(); }"
     settings = make_settings(dynamic_calls=["pool_take"])
-    assert findings(tmp_path, source, settings=settings)["dynamic_calls"] != []
+    assert "dynamic_allocation" in safelint_rules(findings(tmp_path, source, settings=settings))
 
 
 def test_assertions_counts_only_check_without_project_names(tmp_path):
     source = "int f(int x) { configASSERT(x); CHECK(x < 9); return x; }"
     settings = make_settings(assertion_names=[])
-    assert findings(tmp_path, source, settings=settings)["assertions"] != []
+    assert "missing_assertions" in safelint_rules(findings(tmp_path, source, settings=settings))
 
 
 def test_assertions_detects_planted(tmp_path):
     source = "int f(int x) { CHECK(x > 0); return x; }"
-    assert findings(tmp_path, source)["assertions"] != []
+    assert "missing_assertions" in safelint_rules(findings(tmp_path, source))
 
 
 @pytest.mark.parametrize(
@@ -82,7 +86,7 @@ def test_assertions_detects_planted(tmp_path):
     ],
 )
 def test_assertions_passes_asserted_functions(tmp_path, source):
-    assert findings(tmp_path, source)["assertions"] == []
+    assert "missing_assertions" not in safelint_rules(findings(tmp_path, source))
 
 
 @pytest.mark.parametrize(
@@ -96,7 +100,7 @@ def test_assertions_passes_asserted_functions(tmp_path, source):
     ],
 )
 def test_globals_detects_planted(tmp_path, source):
-    assert findings(tmp_path, source)["globals"] != []
+    assert "global_mutation" in safelint_rules(findings(tmp_path, source))
 
 
 def test_globals_allows_constants_and_declarations(tmp_path):
@@ -104,7 +108,7 @@ def test_globals_allows_constants_and_declarations(tmp_path):
         "static const int k = 1; enum { E = 2 }; typedef int t; extern int e;"
         " int p(void); struct s { int a; }; static const char *const n = 0;"
     )
-    assert findings(tmp_path, source)["globals"] == []
+    assert "global_mutation" not in safelint_rules(findings(tmp_path, source))
 
 
 @pytest.mark.parametrize(
@@ -167,7 +171,7 @@ def test_pointers_passes_calls_and_callbacks(tmp_path, source):
 
 def test_parse_reports_unknown_attribute_macros(tmp_path):
     source = "IRAM_ATTR void isr(void) { }"
-    assert findings(tmp_path, source)["parse"] != []
+    assert "parse" in safelint_rules(findings(tmp_path, source))
 
 
 @pytest.mark.parametrize("allowlist", ["super_loops", "callbacks", "assertion_exempt", "globals"])
@@ -189,11 +193,12 @@ def test_fixed_rules_are_power_of_ten():
 
 def test_function_length_detects_planted(tmp_path):
     source = "int f(int x) {\n" + "  x++;\n" * 60 + "  return x;\n}\n"
-    assert findings(tmp_path, source)["function_length"] != []
+    assert "function_length" in safelint_rules(findings(tmp_path, source))
 
 
 def test_function_length_passes_short_functions(tmp_path):
-    assert findings(tmp_path, "int f(int x) {\n  return x;\n}\n")["function_length"] == []
+    result = findings(tmp_path, "int f(int x) {\n  return x;\n}\n")
+    assert "function_length" not in safelint_rules(result)
 
 
 @pytest.mark.parametrize(
@@ -218,3 +223,24 @@ def test_banned_calls_detects_planted(tmp_path, call):
 def test_banned_calls_passes_bounded_calls(tmp_path):
     source = "void f(char *a, char *b) { (void)strncmp(a, b, 4U); }"
     assert findings(tmp_path, source)["banned_calls"] == []
+
+
+@pytest.mark.parametrize(
+    ("source", "rule"),
+    [
+        ("void f(void) { goto out; out: return; }", "nonlocal_jumps"),
+        ("void f(void) { f(); }", "no_recursion"),
+    ],
+)
+def test_safelint_reports_power_of_ten_rules(tmp_path, source, rule):
+    assert rule in safelint_rules(findings(tmp_path, source))
+
+
+def test_allowlists_filter_safelint_findings(tmp_path):
+    result = findings(tmp_path, "")
+    assert not any(finding.startswith("kept.c:") for finding in result["safelint"])
+
+
+def test_inline_suppressions_still_count(tmp_path):
+    source = "int counter; // nosafe: SAFE302\n"
+    assert "global_mutation" in safelint_rules(findings(tmp_path, source))
