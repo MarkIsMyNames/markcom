@@ -13,6 +13,7 @@ class Check(StrEnum):
     BANNED_CALLS = "banned_calls"
     PREPROCESSOR = "preprocessor"
     POINTERS = "pointers"
+    PARAMETER_CHECKS = "parameter_checks"
     STALE_ALLOWLIST = "stale_allowlist"
     STALE_DEVIATION = "stale_deviation"
 

@@ -3,6 +3,8 @@
     "include/*.h",
     "src/*.c"
   ],
+  "exclude": [],
+  "compile_commands": "build/compile_commands.json",
   "dynamic_calls": [],
   "assertion_names": [],
   "allowlists": {

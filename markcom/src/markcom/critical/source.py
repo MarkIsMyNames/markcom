@@ -15,7 +15,10 @@ from markcom.critical.queries import (
     DIRECTIVES,
     FOREVER,
     FUNCTIONS,
+    IDENTIFIERS,
     LOOPS,
+    PARAMETER_TESTS,
+    PARAMETERS,
     POINTER_CASTS,
     captured,
     named,
@@ -98,6 +101,36 @@ class SourceChecker:
                     text = f"{source.path}:{start_line(node)}: address of {name} taken"
                     yield Finding(Check.POINTERS, text)
 
+    def parameter_checks(self) -> Iterator[Finding]:
+        # Power of Ten rule 7: each parameter is checked in an assertion or an if,
+        # or set aside with (void)name
+        assertions = frozenset({*self.rules.assertion_names, *self.settings.assertion_names})
+        exempt = self.settings.allowlists.assertion_exempt
+        for source in self.files:
+            for function, name in named(FUNCTIONS, source.root):
+                checked = _checked_names(function, assertions)
+                for declarator in captured(PARAMETERS, function):
+                    parameter = _parameter_name(declarator)
+                    if parameter in checked or self.allow.excuses(exempt, name):
+                        continue
+                    line = start_line(declarator)
+                    text = f"{source.path}:{line}: {name} never checks {parameter}"
+                    yield Finding(Check.PARAMETER_CHECKS, text)
+
+
+def _parameter_name(declarator: Node) -> str:
+    # the declared name is the first identifier: `*p`, `buf[]` and `p` all lead with it
+    names = captured(IDENTIFIERS, declarator)
+    return node_text(min(names, key=lambda node: node.start_byte)) if names else ""
+
+
+def _checked_names(function: Node, assertions: frozenset[str]) -> set[str]:
+    asserted = [call for call, name in named(CALLS, function) if name in assertions]
+    checks = [*asserted, *captured(PARAMETER_TESTS, function)]
+    return {
+        node_text(identifier) for check in checks for identifier in captured(IDENTIFIERS, check)
+    }
+
 
 def check_sources(
     paths: Sequence[Path],
@@ -123,6 +156,7 @@ def check_sources(
     findings.extend(checker.banned_calls())
     findings.extend(checker.preprocessor())
     findings.extend(checker.pointers())
+    findings.extend(checker.parameter_checks())
     result: dict[str, list[str]] = {check: [] for check in Check}
     for finding in findings:
         result[finding.check].append(finding.text)
