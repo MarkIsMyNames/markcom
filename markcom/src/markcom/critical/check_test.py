@@ -34,6 +34,15 @@ def test_broken_project_reports_failing_checks(project):
     assert {"cppcheck", "safelint", "preprocessor"} <= set(check_project(project / "critical.json"))
 
 
+def test_excluded_files_are_not_checked(project):
+    (project / "src" / "bad_test.c").write_text("int counter;\n", encoding="utf-8")
+    settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
+    (project / "critical.json").write_text(
+        json.dumps({**settings, "exclude": ["**/*_test.c"]}), encoding="utf-8"
+    )
+    assert check_project(project / "critical.json") == {}
+
+
 def test_empty_source_glob_raises(project):
     settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
     (project / "critical.json").write_text(

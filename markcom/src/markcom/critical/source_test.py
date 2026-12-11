@@ -282,6 +282,8 @@ def test_parameter_checks_detects_planted(tmp_path, source):
         "int f(int x, int y) { CHECK(x > 0); CHECK(y < 9); return x + y; }",
         "int f(const char *p) { CHECK(p != 0); configASSERT(*p); return *p; }",
         "int f(void) { CHECK(1); CHECK(1); return 0; }",
+        "int f(int *p) { CHECK(1); CHECK(1); if (p != 0) { *p = 1; } return 0; }",
+        "int f(int unused) { CHECK(1); CHECK(1); (void)unused; return 0; }",
     ],
 )
 def test_parameter_checks_passes_checked_parameters(tmp_path, source):

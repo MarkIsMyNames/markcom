@@ -17,6 +17,7 @@ from markcom.critical.queries import (
     FUNCTIONS,
     IDENTIFIERS,
     LOOPS,
+    PARAMETER_TESTS,
     PARAMETERS,
     POINTER_CASTS,
     captured,
@@ -101,7 +102,8 @@ class SourceChecker:
                     yield Finding(Check.POINTERS, text)
 
     def parameter_checks(self) -> Iterator[Finding]:
-        # Power of Ten rule 7: every function checks the validity of each parameter it is given
+        # Power of Ten rule 7: each parameter is checked in an assertion or an if,
+        # or set aside with (void)name
         assertions = frozenset({*self.rules.assertion_names, *self.settings.assertion_names})
         exempt = self.settings.allowlists.assertion_exempt
         for source in self.files:
@@ -123,11 +125,10 @@ def _parameter_name(declarator: Node) -> str:
 
 
 def _checked_names(function: Node, assertions: frozenset[str]) -> set[str]:
+    asserted = [call for call, name in named(CALLS, function) if name in assertions]
+    checks = [*asserted, *captured(PARAMETER_TESTS, function)]
     return {
-        node_text(identifier)
-        for call, name in named(CALLS, function)
-        if name in assertions
-        for identifier in captured(IDENTIFIERS, call)
+        node_text(identifier) for check in checks for identifier in captured(IDENTIFIERS, check)
     }
 
 

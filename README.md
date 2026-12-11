@@ -56,7 +56,8 @@ Every key is required. Globs, and the paths in findings, are relative to the fol
 
 | Key | What it sets |
 |---|---|
-| `sources` | Globs for the C sources and headers |
+| `sources` | Globs for the C sources and headers (`components/**/*.c`) |
+| `exclude` | Globs taken back out of `sources`, such as tests and vendored code (`**/*_test.c`) |
 | `compile_commands` | The build's `compile_commands.json` (CMake's `CMAKE_EXPORT_COMPILE_COMMANDS`, ESP-IDF's build folder); build before checking |
 | `dynamic_calls` | Library calls that allocate when they create an object, such as FreeRTOS's `xTaskCreate`, banned everywhere (MISRA 21.3 already bans `malloc` and `free`) |
 | `assertion_names` | Assertion macros counted besides `CHECK`, such as FreeRTOS's `configASSERT` |

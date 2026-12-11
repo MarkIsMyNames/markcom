@@ -28,6 +28,14 @@ PARAMETERS: Final = Query(
        ])""",
 )
 IDENTIFIERS: Final = Query(C_LANGUAGE, "(identifier) @found")
+# a parameter tested by an if, or set aside with (void)name when a callback's signature imposes it
+PARAMETER_TESTS: Final = Query(
+    C_LANGUAGE,
+    """[(if_statement condition: (_) @found)
+        (expression_statement (cast_expression
+          type: (type_descriptor type: (primitive_type) @void (#eq? @void "void"))
+          value: (identifier) @found))]""",
+)
 CALLS: Final = Query(C_LANGUAGE, "(call_expression function: (identifier) @name) @found")
 LOOPS: Final = Query(C_LANGUAGE, "(for_statement) @for [(while_statement) (do_statement)] @found")
 FOREVER: Final = Query(C_LANGUAGE, "(for_statement !initializer !condition !update) @found")

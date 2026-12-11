@@ -5,6 +5,7 @@ from markcom.critical.settings import CriticalSettings
 ASSERTION_DEFINE = "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
 SETTINGS = {
     "sources": ["src/*.c", "src/*.h"],
+    "exclude": [],
     "compile_commands": "compile_commands.json",
     "dynamic_calls": ["xTaskCreate", "xTaskCreatePinnedToCore", "xQueueCreate"],
     "assertion_names": ["configASSERT"],
