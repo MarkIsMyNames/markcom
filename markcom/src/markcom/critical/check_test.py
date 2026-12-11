@@ -1,11 +1,9 @@
 import json
-import os
 
 import pytest
 
 from markcom.config import ConfigError
 from markcom.critical import check_project
-from markcom.critical.cli import main
 from markcom.critical.samples_test import (
     CHECK_HEADER,
     CLEAN_HEADER,
@@ -107,13 +105,3 @@ def test_unused_deviation_is_a_finding(project):
         project, [{"rule": "misra-c2012-8.7", "files": "src/*.c", "reason": "library API"}]
     )
     assert check_project(project / "critical.json")["stale_deviation"] != []
-
-
-def test_cli_passes_a_clean_project(project):
-    assert main([str(project / "critical.json")]) == os.EX_OK
-
-
-def test_cli_fails_and_prints_findings(project, capsys):
-    (project / "src" / "bad.c").write_text("int counter;\n", encoding="utf-8")
-    assert main([str(project / "critical.json")]) == os.EX_DATAERR
-    assert "src/bad.c:" in capsys.readouterr().out

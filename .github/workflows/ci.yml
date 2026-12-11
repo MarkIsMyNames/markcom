@@ -112,7 +112,11 @@ jobs:
       - name: Format check
         run: uvx pre-commit run clang-format --all-files
       - name: Power of Ten and MISRA C
-        run: uv run --locked --project ../markcom --no-dev --extra critical markcom-critical critical.json
+        # sys.exit prints the findings and fails when there are any
+        run: >-
+          uv run --locked --project ../markcom --no-dev --extra critical python -c
+          'import sys; from pathlib import Path; from markcom.critical import check_project;
+          sys.exit(check_project(Path("critical.json")) or None)'
 
   release:
     if: github.event_name == 'push'
