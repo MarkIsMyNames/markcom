@@ -3,7 +3,7 @@ import os
 import pytest
 
 from markcom.commands import SubprocessRunner
-from markcom.critical.misra import check_misra, find_programs
+from markcom.critical.misra import PROGRAMS, check_misra
 
 CLEAN = "static int twice(int x)\n{\n    return x * 2;\n}\n"
 
@@ -11,7 +11,7 @@ CLEAN = "static int twice(int x)\n{\n    return x * 2;\n}\n"
 def run(tmp_path, source):
     path = tmp_path / "planted.c"
     path.write_text(source, encoding="utf-8")
-    runner = SubprocessRunner(find_programs(), os.environ)
+    runner = SubprocessRunner(PROGRAMS, os.environ)
     return check_misra(runner, [path], tmp_path)
 
 

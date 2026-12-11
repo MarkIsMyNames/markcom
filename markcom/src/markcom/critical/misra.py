@@ -9,6 +9,8 @@ from typing import Final
 from markcom.commands import CommandRunner
 
 CPPCHECK: Final = "cppcheck"
+# misra.py runs under the current interpreter
+PROGRAMS: Final = frozenset({CPPCHECK, sys.executable})
 ADDON_FOLDERS: Final = ("share/Cppcheck/addons", "share/cppcheck/addons")
 MISRA_SCRIPT: Final = "misra.py"
 DUMP_SUFFIX: Final = ".dump"
@@ -41,10 +43,6 @@ def _misra_script(cppcheck: Path) -> Path:
     raise CppcheckMissingError(missing)
 
 
-def find_programs() -> frozenset[str]:
-    return frozenset({str(_cppcheck()), sys.executable})
-
-
 def _dump(runner: CommandRunner, command: Sequence[str]) -> None:
     result = runner.run(command)
     if result.returncode != 0 or result.stderr.strip():
@@ -69,8 +67,7 @@ def _findings(runner: CommandRunner, command: Sequence[str], copies: dict[str, s
 
 
 def check_misra(runner: CommandRunner, sources: Sequence[Path], root: Path) -> list[str]:
-    cppcheck = _cppcheck()
-    script = _misra_script(cppcheck)
+    script = _misra_script(_cppcheck())
     includes = [f"-I{folder}" for folder in sorted({source.parent for source in sources})]
     with tempfile.TemporaryDirectory() as scratch:
         copies: dict[str, str] = {}
@@ -85,7 +82,7 @@ def check_misra(runner: CommandRunner, sources: Sequence[Path], root: Path) -> l
             _dump(
                 runner,
                 [
-                    str(cppcheck),
+                    CPPCHECK,
                     "--dump",
                     "--quiet",
                     *includes,
