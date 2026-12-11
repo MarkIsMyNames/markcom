@@ -10,6 +10,7 @@ enum { BITS_PER_BYTE = 8, MAX_FIELD_BITS = 32 };
 void bit_writer_init(bit_writer_t* w, uint8_t* buf, size_t cap) {
   CHECK(w != NULL);
   CHECK(buf != NULL);
+  CHECK(cap <= BITPACK_MAX_BYTES);
   (void)memset(buf, 0, cap);
   w->buf = buf;
   w->cap = cap;
@@ -32,6 +33,7 @@ void bit_write(bit_writer_t* w, uint32_t value, unsigned bits) {
 void bit_reader_init(bit_reader_t* r, const uint8_t* buf, size_t len) {
   CHECK(r != NULL);
   CHECK(buf != NULL);
+  CHECK(len <= BITPACK_MAX_BYTES);
   r->buf = buf;
   r->len = len;
   r->bit_pos = 0U;

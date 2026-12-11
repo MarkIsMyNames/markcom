@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* largest buffer: a 16-bit length's range */
+enum { BITPACK_MAX_BYTES = UINT16_MAX };
+
 typedef struct {
   uint8_t* buf;
   size_t cap;

@@ -69,9 +69,9 @@ A static C11 library of modules for embedded projects written to the Power of Te
 | Header | What it does |
 |---|---|
 | `safe_assert.h` | `CHECK(cond)`: on failure `check_failed` calls the project's `void check_fail_safe(void)` (close a valve, stop a motor), prints the file and line to stderr, and aborts. markcom-c ships no `check_fail_safe`, so a project that forgets its safe state fails to link. `MARKCOM_C_CHECK=none` leaves `check_failed` to the project, for a target without stdio or one that must print from a critical section (ESP-IDF's `esp_rom_printf`) |
-| `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop` |
+| `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two up to `RING_MAX_CAPACITY`, `UINT16_MAX`): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop` |
 | `ring_lock.h` | The one short lock around every push and pop. `MARKCOM_C_RING_LOCK=single` (default) is a never-nested check for single-threaded code; `none` leaves `ring_lock` and `ring_unlock` to the project (a FreeRTOS spinlock, a mutex, a test fake) |
-| `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer: `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
+| `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer of up to `BITPACK_MAX_BYTES` (`UINT16_MAX`): `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
 | `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (`UINT16_MAX`, 65535); `CHECK` any tighter limit before calling |
 
 Its version lives in `markcom-c/VERSION`, which the release tool bumps and `CMakeLists.txt` reads. Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:

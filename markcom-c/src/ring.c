@@ -9,6 +9,7 @@
 void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t cap_pow2) {
   CHECK((r != NULL) && (storage != NULL) && (elem > 0U));
   CHECK((cap_pow2 > 0U) && ((cap_pow2 & (cap_pow2 - 1U)) == 0U));
+  CHECK(cap_pow2 <= RING_MAX_CAPACITY);
   r->storage = storage;
   r->elem = elem;
   r->mask = cap_pow2 - 1U;
