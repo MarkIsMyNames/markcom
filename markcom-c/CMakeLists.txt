@@ -8,6 +8,12 @@ set(MARKCOM_C_STRICT_FLAGS -Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror
 
 set(MARKCOM_C_RING_LOCK single CACHE STRING "single: markcom-c's nesting check; none: the project defines ring_lock and ring_unlock")
 set_property(CACHE MARKCOM_C_RING_LOCK PROPERTY STRINGS single none)
+# polynomial 0x1021 catches every error of up to 3 bits only up to 32751 data bits (Koopman)
+set(MARKCOM_C_CRC16_CEILING 4093)
+set(MARKCOM_C_CRC16_MAX_BYTES ${MARKCOM_C_CRC16_CEILING} CACHE STRING "Longest CRC-16 input in bytes, at most ${MARKCOM_C_CRC16_CEILING}")
+if(NOT MARKCOM_C_CRC16_MAX_BYTES MATCHES "^[1-9][0-9]*$" OR MARKCOM_C_CRC16_MAX_BYTES GREATER MARKCOM_C_CRC16_CEILING)
+  message(FATAL_ERROR "MARKCOM_C_CRC16_MAX_BYTES is ${MARKCOM_C_CRC16_MAX_BYTES}; use 1 to ${MARKCOM_C_CRC16_CEILING}")
+endif()
 set(MARKCOM_C_CHECK stdio CACHE STRING "stdio: check_failed prints with fprintf and aborts; none: the project defines check_failed")
 set_property(CACHE MARKCOM_C_CHECK PROPERTY STRINGS stdio none)
 
@@ -23,6 +29,7 @@ elseif(NOT MARKCOM_C_CHECK STREQUAL "none")
   message(FATAL_ERROR "MARKCOM_C_CHECK is ${MARKCOM_C_CHECK}; use stdio or none")
 endif()
 target_include_directories(markcom_c PUBLIC include)
+target_compile_definitions(markcom_c PRIVATE CRC16_MAX_BYTES=${MARKCOM_C_CRC16_MAX_BYTES}U)
 set_target_properties(markcom_c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(markcom_c PRIVATE ${MARKCOM_C_STRICT_FLAGS})
 
