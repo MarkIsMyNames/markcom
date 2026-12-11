@@ -16,6 +16,7 @@ class Allowlists(StrictModel):
 class CriticalSettings(StrictModel):
     sources: list[str]
     dynamic_calls: list[str]
+    assertion_names: list[str]
     allowlists: Allowlists
 
 

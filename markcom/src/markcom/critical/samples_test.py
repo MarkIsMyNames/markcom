@@ -4,6 +4,7 @@ ASSERTION_DEFINE = "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE_
 SETTINGS = {
     "sources": ["src/*.c", "src/*.h"],
     "dynamic_calls": ["xTaskCreate", "xTaskCreatePinnedToCore", "xQueueCreate"],
+    "assertion_names": ["configASSERT"],
     "allowlists": {
         "super_loops": ["task_run"],
         "callbacks": ["on_event"],

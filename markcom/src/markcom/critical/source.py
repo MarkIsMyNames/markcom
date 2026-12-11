@@ -185,7 +185,7 @@ class SourceChecker:
         ]
 
     def assertions(self) -> list[str]:
-        names = set(self.rules.assertion_names)
+        names = {*self.rules.assertion_names, *self.settings.assertion_names}
         exempt = set(self.settings.allowlists.assertion_exempt)
         return [
             f"{_line(source, function)}: {name} has {count} assertions"

@@ -63,6 +63,12 @@ def test_dynamic_calls_uses_the_setting(tmp_path):
     assert findings(tmp_path, source, settings=settings)["dynamic_calls"] != []
 
 
+def test_assertions_counts_only_check_without_project_names(tmp_path):
+    source = "int f(int x) { configASSERT(x); CHECK(x < 9); return x; }"
+    settings = make_settings(assertion_names=[])
+    assert findings(tmp_path, source, settings=settings)["assertions"] != []
+
+
 def test_assertions_detects_planted(tmp_path):
     source = "int f(int x) { CHECK(x > 0); return x; }"
     assert findings(tmp_path, source)["assertions"] != []
