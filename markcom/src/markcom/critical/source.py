@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Final
 
 import tree_sitter_c
-from tree_sitter import Language, Node, Parser
+from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
 from markcom.critical.settings import CriticalSettings, FixedRules
 
@@ -14,25 +14,49 @@ UPPERCASE_RE: Final = re.compile(r"^[A-Z][A-Z0-9_]*$")
 GUARD_RE: Final = re.compile(r"^[A-Z][A-Z0-9_]*_H$")
 CONSTANT_VALUE_RE: Final = re.compile(r"^\(?-?[\w.]+\)?$")
 BOUND_OPERATORS: Final = frozenset({"<", "<="})
-LOOP_TYPES: Final = frozenset({"for_statement", "while_statement", "do_statement"})
-POINTER_TYPES: Final = frozenset({"pointer_declarator", "abstract_pointer_declarator"})
-FUNCTION_DECLARATOR_TYPES: Final = frozenset(
-    {
-        "function_declarator",
-        "abstract_function_declarator",
-    }
-)
-PARENTHESISED_TYPES: Final = frozenset(
-    {
-        "parenthesized_declarator",
-        "abstract_parenthesized_declarator",
-    }
-)
-CONDITIONAL_TYPES: Final = frozenset({"preproc_ifdef", "preproc_if"})
 IFNDEF: Final = "#ifndef"
 CONST: Final = "const"
 EXTERN: Final = "extern"
-AND: Final = "&&"
+FUNCTIONS: Final = Query(
+    C_LANGUAGE,
+    """(function_definition declarator: [
+         (function_declarator declarator: (identifier) @name)
+         (pointer_declarator declarator: (function_declarator declarator: (identifier) @name))
+       ]) @function""",
+)
+CALLS: Final = Query(C_LANGUAGE, "(call_expression function: (identifier) @name) @call")
+LOOPS: Final = Query(C_LANGUAGE, "[(for_statement) (while_statement) (do_statement)] @loop")
+BOUNDS: Final = Query(
+    C_LANGUAGE,
+    """(binary_expression operator: ["<" "<="] right: [
+         (number_literal) @bound
+         (identifier) @bound
+         (cast_expression value: [(number_literal) (identifier)] @bound)
+         (parenthesized_expression [(number_literal) (identifier)] @bound)
+       ]) @clause""",
+)
+GLOBALS: Final = Query(
+    C_LANGUAGE,
+    "[(translation_unit (declaration) @found) (preproc_ifdef (declaration) @found)"
+    " (preproc_if (declaration) @found)]",
+)
+DIRECTIVES: Final = Query(
+    C_LANGUAGE,
+    """[(preproc_if) (preproc_ifdef) (preproc_elif) (preproc_elifdef) (preproc_else)
+        (preproc_def) (preproc_function_def) (preproc_call)] @found""",
+)
+DOUBLE_POINTERS: Final = Query(
+    C_LANGUAGE,
+    """[(pointer_declarator declarator: (pointer_declarator))
+        (abstract_pointer_declarator declarator: (abstract_pointer_declarator))] @found""",
+)
+FUNCTION_POINTERS: Final = Query(
+    C_LANGUAGE,
+    """[(function_declarator declarator: (parenthesized_declarator))
+        (abstract_function_declarator declarator: (abstract_parenthesized_declarator))] @found""",
+)
+IDENTIFIERS: Final = Query(C_LANGUAGE, "(identifier) @found")
+PARSE_ERRORS: Final = Query(C_LANGUAGE, "[(ERROR) (MISSING)] @found")
 
 
 @dataclass(frozen=True)
@@ -46,75 +70,107 @@ def _text(node: Node | None) -> str:
     return "" if node is None or node.text is None else node.text.decode()
 
 
-def _walk(node: Node) -> Iterator[Node]:
-    stack: list[Node] = [node]
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(reversed(current.children))
-
-
-def _declared_name(node: Node) -> str:
-    current: Node | None = node
-    while current is not None and current.type != "identifier":
-        inner = current.child_by_field_name("declarator")
-        current = inner or next(
-            (c for c in current.named_children if c.type in PARENTHESISED_TYPES | {"identifier"}),
-            None,
-        )
-    return _text(current)
+def _found(query: Query, node: Node, capture: str = "found") -> list[Node]:
+    return QueryCursor(query).captures(node).get(capture, [])
 
 
 def _line(source: SourceFile, node: Node) -> str:
     return f"{source.path}:{node.start_point.row + 1}"
 
 
-def _functions(source: SourceFile) -> list[Node]:
-    return [node for node in _walk(source.root) if node.type == "function_definition"]
+def _functions(node: Node) -> Iterator[tuple[Node, str]]:
+    for _, captures in QueryCursor(FUNCTIONS).matches(node):
+        yield captures["function"][0], _text(captures["name"][0])
 
 
 def _calls(node: Node) -> Iterator[tuple[Node, str]]:
-    for call in _walk(node):
-        if call.type == "call_expression":
-            callee = call.child_by_field_name("function")
-            if callee is not None and callee.type == "identifier":
-                yield call, _text(callee)
-
-
-def _is_bound(clause: Node) -> bool:
-    while clause.type in {"parenthesized_expression", "cast_expression"}:
-        clause = clause.child_by_field_name("value") or clause.named_children[-1]
-    return clause.type == "number_literal" or (
-        clause.type == "identifier" and UPPERCASE_RE.match(_text(clause)) is not None
-    )
-
-
-def _clauses(condition: Node) -> Iterator[Node]:
-    if (
-        condition.type == "binary_expression"
-        and _text(condition.child_by_field_name("operator")) == AND
-    ):
-        for side in ("left", "right"):
-            child = condition.child_by_field_name(side)
-            if child is not None:
-                yield from _clauses(child)
-    else:
-        yield condition
+    for _, captures in QueryCursor(CALLS).matches(node):
+        yield captures["call"][0], _text(captures["name"][0])
 
 
 def _is_bounded_for(loop: Node) -> bool:
     condition = loop.child_by_field_name("condition")
+    # a bound is any `<`/`<=` clause of the condition joined only by `&&`
     return condition is not None and any(
-        clause.type == "binary_expression"
-        and _text(clause.child_by_field_name("operator")) in BOUND_OPERATORS
-        and _is_bound(clause.child_by_field_name("right") or clause)
-        for clause in _clauses(condition)
+        bound.type == "number_literal" or UPPERCASE_RE.match(_text(bound)) is not None
+        for bound in _found(BOUNDS, condition, "bound")
+        if _joined_by_and(bound, condition)
     )
+
+
+def _joined_by_and(node: Node, condition: Node) -> bool:
+    current = node.parent
+    while current is not None and current != condition:
+        operator = current.child_by_field_name("operator")
+        if current.type == "binary_expression" and _text(operator) not in {"&&", *BOUND_OPERATORS}:
+            return False
+        current = current.parent
+    return True
 
 
 def _is_forever(loop: Node) -> bool:
     return loop.type == "for_statement" and not any(
         loop.child_by_field_name(field) for field in ("initializer", "condition", "update")
+    )
+
+
+def _declared_name(node: Node) -> str:
+    current: Node | None = node
+    while current is not None and current.type != "identifier":
+        current = current.child_by_field_name("declarator")
+    return _text(current)
+
+
+def _is_mutable(declaration: Node, declarator: Node) -> bool:
+    words = {
+        _text(child)
+        for child in declaration.children
+        if child.type in {"storage_class_specifier", "type_qualifier"}
+    }
+    target = (
+        declarator.child_by_field_name("declarator")
+        if declarator.type == "init_declarator"
+        else declarator
+    )
+    if EXTERN in words or target is None or target.type == "function_declarator":
+        return False
+    if target.type == "pointer_declarator":
+        return not any(
+            _text(child) == CONST for child in target.children if child.type == "type_qualifier"
+        )
+    return CONST not in words
+
+
+def _mutable_globals(source: SourceFile) -> Iterator[tuple[Node, str]]:
+    for declaration in _found(GLOBALS, source.root):
+        for declarator in declaration.children_by_field_name("declarator"):
+            if _is_mutable(declaration, declarator):
+                yield declarator, _declared_name(declarator)
+
+
+def _guard(source: SourceFile) -> set[int]:
+    first = next((n for n in source.root.named_children if n.type != "comment"), None)
+    if first is None or first.type != "preproc_ifdef" or _text(first.children[0]) != IFNDEF:
+        return set()
+    name = _text(first.child_by_field_name("name"))
+    definer = next((n for n in first.named_children[1:] if n.type != "comment"), None)
+    if (
+        not GUARD_RE.match(name)
+        or definer is None
+        or definer.type != "preproc_def"
+        or _text(definer.child_by_field_name("name")) != name
+        or definer.child_by_field_name("value") is not None
+    ):
+        return set()
+    return {first.id, definer.id}
+
+
+def _takes_address(node: Node) -> bool:
+    parent = node.parent
+    return not (
+        parent is None
+        or parent.type in {"function_declarator", "abstract_function_declarator"}
+        or (parent.type == "call_expression" and parent.child_by_field_name("function") == node)
     )
 
 
@@ -143,20 +199,21 @@ class SourceChecker:
         )
 
     def _defined(self) -> set[str]:
-        return {
-            _declared_name(function) for source in self.files for function in _functions(source)
-        }
+        return {name for source in self.files for _, name in _functions(source.root)}
+
+    def _each(self, query: Query) -> Iterator[tuple[SourceFile, Node]]:
+        for source in self.files:
+            for node in _found(query, source.root):
+                yield source, node
 
     def loop_bounds(self) -> list[str]:
         super_loops = set(self.settings.allowlists.super_loops)
         return [
             f"{_line(source, loop)}: {name} has an unbounded {loop.type.removesuffix('_statement')}"
             for source in self.files
-            for function in _functions(source)
-            for name in (_declared_name(function),)
-            for loop in _walk(function)
-            if loop.type in LOOP_TYPES
-            and not (loop.type == "for_statement" and _is_bounded_for(loop))
+            for function, name in _functions(source.root)
+            for loop in _found(LOOPS, function, "loop")
+            if not (loop.type == "for_statement" and _is_bounded_for(loop))
             and not (_is_forever(loop) and name in super_loops)
         ]
 
@@ -177,9 +234,9 @@ class SourceChecker:
 
     def function_length(self) -> list[str]:
         return [
-            f"{_line(source, function)}: {_declared_name(function)} is {length} lines"
+            f"{_line(source, function)}: {name} is {length} lines"
             for source in self.files
-            for function in _functions(source)
+            for function, name in _functions(source.root)
             for length in (function.end_point.row - function.start_point.row + 1,)
             if length > self.rules.max_function_lines
         ]
@@ -190,71 +247,21 @@ class SourceChecker:
         return [
             f"{_line(source, function)}: {name} has {count} assertions"
             for source in self.files
-            for function in _functions(source)
-            for name in (_declared_name(function),)
+            for function, name in _functions(source.root)
             for count in (sum(callee in names for _, callee in _calls(function)),)
             if count < self.rules.min_assertions and name not in exempt
         ]
-
-    def _mutable_globals(self, source: SourceFile) -> Iterator[tuple[Node, str]]:
-        for declaration in _walk(source.root):
-            if declaration.type != "declaration" or declaration.parent is None:
-                continue
-            if declaration.parent.type not in {"translation_unit", *CONDITIONAL_TYPES}:
-                continue
-            words = {
-                _text(child)
-                for child in declaration.children
-                if child.type in {"storage_class_specifier", "type_qualifier"}
-            }
-            if EXTERN in words:
-                continue
-            for declarator in declaration.children_by_field_name("declarator"):
-                target = (
-                    declarator.child_by_field_name("declarator")
-                    if declarator.type == "init_declarator"
-                    else declarator
-                )
-                if target is None or target.type == "function_declarator":
-                    continue
-                if target.type == "pointer_declarator":
-                    is_const = any(
-                        _text(child) == CONST
-                        for child in target.children
-                        if child.type == "type_qualifier"
-                    )
-                else:
-                    is_const = CONST in words
-                if not is_const:
-                    yield declarator, _declared_name(declarator)
 
     def globals(self) -> list[str]:
         allowed = set(self.settings.allowlists.globals)
         return [
             f"{_line(source, node)}: mutable file-scope {name}"
             for source in self.files
-            for node, name in self._mutable_globals(source)
+            for node, name in _mutable_globals(source)
             if f"{source.name}:{name}" not in allowed
         ]
 
-    def _guard(self, source: SourceFile) -> set[int]:
-        first = next((n for n in source.root.named_children if n.type != "comment"), None)
-        if first is None or first.type != "preproc_ifdef" or _text(first.children[0]) != IFNDEF:
-            return set()
-        name = _text(first.child_by_field_name("name"))
-        body = [n for n in first.named_children[1:] if n.type != "comment"]
-        if not GUARD_RE.match(name) or not body or body[0].type != "preproc_def":
-            return set()
-        definer = body[0]
-        if _text(definer.child_by_field_name("name")) != name or definer.child_by_field_name(
-            "value"
-        ):
-            return set()
-        return {first.id, definer.id}
-
-    def _directive_allowed(self, source: SourceFile, node: Node, guard: set[int]) -> bool:
-        if node.id in guard or node.type == "preproc_include":
-            return True
+    def _directive_allowed(self, source: SourceFile, node: Node) -> bool:
         if node.type == "preproc_def":
             value = node.child_by_field_name("value")
             return (
@@ -262,62 +269,49 @@ class SourceChecker:
                 and value is not None
                 and CONSTANT_VALUE_RE.match(_text(value).strip()) is not None
             )
-        if node.type == "preproc_function_def":
-            return source.name == self.rules.assertion_header and " ".join(
-                _text(node).split()
-            ) == " ".join(self.rules.assertion_define.split())
-        return False
+        return (
+            node.type == "preproc_function_def"
+            and source.name == self.rules.assertion_header
+            and " ".join(_text(node).split()) == " ".join(self.rules.assertion_define.split())
+        )
 
     def preprocessor(self) -> list[str]:
-        problems: list[str] = []
-        for source in self.files:
-            guard = self._guard(source)
-            problems += [
-                f"{_line(source, node)}: {_text(node).splitlines()[0].strip()}"
-                for node in _walk(source.root)
-                if node.type.startswith("preproc_")
-                and node.type not in {"preproc_arg", "preproc_params", "preproc_directive"}
-                and not self._directive_allowed(source, node, guard)
-            ]
-        return problems
+        guards = {source.path: _guard(source) for source in self.files}
+        return [
+            f"{_line(source, node)}: {_text(node).splitlines()[0].strip()}"
+            for source, node in self._each(DIRECTIVES)
+            if node.id not in guards[source.path] and not self._directive_allowed(source, node)
+        ]
 
     def pointers(self) -> list[str]:
-        defined = self._defined()
-        callbacks = set(self.settings.allowlists.callbacks)
-        problems: list[str] = []
-        for source in self.files:
-            for node in _walk(source.root):
-                if node.type in POINTER_TYPES and any(
-                    child.type in POINTER_TYPES for child in node.named_children
-                ):
-                    problems.append(f"{_line(source, node)}: double pointer")
-                elif node.type in FUNCTION_DECLARATOR_TYPES and any(
-                    child.type in PARENTHESISED_TYPES for child in node.named_children
-                ):
-                    problems.append(f"{_line(source, node)}: function pointer")
-                elif (
-                    node.type == "identifier"
-                    and _text(node) in defined - callbacks
-                    and _takes_address(node)
-                ):
-                    problems.append(f"{_line(source, node)}: address of {_text(node)} taken")
-        return problems
+        taken = self._defined() - set(self.settings.allowlists.callbacks)
+        return (
+            [
+                f"{_line(source, node)}: double pointer"
+                for source, node in self._each(DOUBLE_POINTERS)
+            ]
+            + [
+                f"{_line(source, node)}: function pointer"
+                for source, node in self._each(FUNCTION_POINTERS)
+            ]
+            + [
+                f"{_line(source, node)}: address of {_text(node)} taken"
+                for source, node in self._each(IDENTIFIERS)
+                if _text(node) in taken and _takes_address(node)
+            ]
+        )
 
     def parse_errors(self) -> list[str]:
         return [
             f"{_line(source, node)}: cannot parse {_text(node)!r}"
-            for source in self.files
-            for node in _walk(source.root)
-            if node.type == "ERROR" or node.is_missing
+            for source, node in self._each(PARSE_ERRORS)
         ]
 
     def stale_allowlist(self) -> list[str]:
         defined = self._defined()
         allow = self.settings.allowlists
         found = {
-            f"{source.name}:{name}"
-            for source in self.files
-            for _, name in self._mutable_globals(source)
+            f"{source.name}:{name}" for source in self.files for _, name in _mutable_globals(source)
         }
         return [
             f"{entry} matches nothing"
@@ -330,13 +324,6 @@ class SourceChecker:
             for entry in entries
             if entry not in known
         ]
-
-
-def _takes_address(node: Node) -> bool:
-    parent = node.parent
-    if parent is None or parent.type in FUNCTION_DECLARATOR_TYPES:
-        return False
-    return not (parent.type == "call_expression" and parent.child_by_field_name("function") == node)
 
 
 def check_sources(
