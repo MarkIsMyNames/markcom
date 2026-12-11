@@ -16,7 +16,7 @@ from markcom.critical.queries import (
     FOREVER,
     FUNCTIONS,
     LOOPS,
-    POINTER_PROBLEMS,
+    POINTER_CASTS,
     captured,
     named,
     node_text,
@@ -84,7 +84,7 @@ class SourceChecker:
     def pointers(self) -> Iterator[Finding]:
         defined = {name for source in self.files for _, name in named(FUNCTIONS, source.root)}
         for source in self.files:
-            for query, problem in POINTER_PROBLEMS:
+            for query, problem in POINTER_CASTS:
                 for node in captured(query, source.root):
                     text = f"{source.path}:{start_line(node)}: {problem}"
                     yield Finding(Check.POINTERS, text, None)

@@ -32,7 +32,13 @@ SAFELINT_OFF: Final = (
     UnboundedLoopRule.name,
     ComplexMacroRule.name,
     ConditionalCompilationRule.name,
+)
+
+# off in SafeLint's defaults
+SAFELINT_ON: Final = (
     RestrictedPointersRule.name,
+    MissingAssertionsRule.name,
+    DynamicAllocationRule.name,
 )
 
 
@@ -41,18 +47,17 @@ def _safelint_config(settings: CriticalSettings, rules: FixedRules) -> dict[str,
     safelint_rules = config["rules"]
     for name in SAFELINT_OFF:
         safelint_rules[name]["enabled"] = False
+    for name in SAFELINT_ON:
+        safelint_rules[name]["enabled"] = True
     safelint_rules[FunctionLengthRule.name]["max_lines"] = rules.max_function_lines
     assertion_calls = list(rules.assertion_names)
     assertion_calls.extend(settings.assertion_names)
     safelint_rules[MissingAssertionsRule.name].update(
-        enabled=True,
         min_assertions=rules.min_assertions,
         test_functions_only=False,
         assertion_calls_c=assertion_calls,
     )
-    allocation = safelint_rules[DynamicAllocationRule.name]
-    allocation["enabled"] = True
-    allocation["allocation_calls_c"].extend(settings.dynamic_calls)
+    safelint_rules[DynamicAllocationRule.name]["allocation_calls_c"].extend(settings.dynamic_calls)
     return config
 
 

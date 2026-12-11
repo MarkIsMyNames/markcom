@@ -55,23 +55,21 @@ ALLOWED_DIRECTIVES: Final = Query(
          (#match? @constant "^[A-Z][A-Z0-9_]*$")
          (#match? @value "^\\s*\\(?-?[\\w.]+\\)?\\s*$")) @found""",
 )
-POINTER_PROBLEMS: Final = (
+# SafeLint's restricted_pointers covers declarators; casts are left to these
+POINTER_CASTS: Final = (
     (
         Query(
             C_LANGUAGE,
-            """[(pointer_declarator declarator: (pointer_declarator))
-                (abstract_pointer_declarator declarator: (abstract_pointer_declarator))] @found""",
+            "(abstract_pointer_declarator declarator: (abstract_pointer_declarator)) @found",
         ),
-        "double pointer",
+        "cast to a double pointer",
     ),
     (
         Query(
             C_LANGUAGE,
-            """[(function_declarator declarator: (parenthesized_declarator))
-                (abstract_function_declarator declarator: (abstract_parenthesized_declarator))
-               ] @found""",
+            "(abstract_function_declarator declarator: (abstract_parenthesized_declarator)) @found",
         ),
-        "function pointer",
+        "cast to a function pointer",
     ),
 )
 # a name used as a value: not called and not declared

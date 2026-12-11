@@ -145,17 +145,27 @@ def test_preprocessor_allows_guard_constants_and_assertion(tmp_path, source, nam
 @pytest.mark.parametrize(
     "source",
     [
-        "void f(int **p) { (void)p; }",
-        "void f(char * const * p) { (void)p; }",
         "void f(void *p) { (void)(char **)p; }",
-        "void (*hook)(void);",
-        "typedef void (*hook_t)(void);",
+        "void f(void *p) { (void)(void (*)(void))p; }",
         "void g(void) {} void f(void) { register_cb(g); }",
         "void g(void) {} void f(void) { cb = &g; }",
     ],
 )
 def test_pointers_detects_planted(tmp_path, source):
     assert findings(tmp_path, source)["pointers"] != []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "void f(int **p) { (void)p; }",
+        "void f(char * const * p) { (void)p; }",
+        "void (*hook)(void);",
+        "typedef void (*hook_t)(void);",
+    ],
+)
+def test_restricted_pointers_detects_planted(tmp_path, source):
+    assert "restricted_pointers" in safelint_rules(findings(tmp_path, source))
 
 
 @pytest.mark.parametrize(
