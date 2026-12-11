@@ -28,8 +28,9 @@ nicegui = [
     "uvicorn>=0.54",
     "wsproto>=1.3",
 ]
-# NASA Power of Ten and MISRA C checks; needs cppcheck on PATH
+# NASA Power of Ten and MISRA C checks; the cppcheck wheel bundles cppcheck and misra.py
 critical = [
+    "cppcheck>=1.5",
     "tree-sitter>=0.25",
     "tree-sitter-c>=0.24",
 ]

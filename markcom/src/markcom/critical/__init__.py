@@ -8,12 +8,12 @@ from markcom.critical.settings import CriticalSettings, load_fixed_rules
 from markcom.critical.source import check_sources
 
 
-def _matching(root: Path, patterns: list[str]) -> list[Path]:
+def _matching(base: Path, patterns: list[str]) -> list[Path]:
     found: list[Path] = []
     for pattern in patterns:
-        matches = sorted(root.glob(pattern))
+        matches = sorted({path.resolve() for path in base.glob(pattern)})
         if not matches:
-            nothing: str = f"{pattern} matches no file under {root}"
+            nothing: str = f"{pattern} matches no file from {base}"
             raise FileNotFoundError(nothing)
         found += matches
     return found
@@ -21,11 +21,12 @@ def _matching(root: Path, patterns: list[str]) -> list[Path]:
 
 def check_project(settings_path: Path) -> dict[str, list[str]]:
     settings = load_config(settings_path, CriticalSettings)
-    root = settings_path.resolve().parent
-    sources = _matching(root, settings.sources)
+    # globs and reported paths are relative to the folder holding critical.json
+    base = settings_path.resolve().parent
+    sources = _matching(base, settings.sources)
     runner = SubprocessRunner(PROGRAMS, os.environ)
     findings = {
-        "misra": check_misra(runner, sources, root),
-        **check_sources(sources, root, settings, load_fixed_rules()),
+        "misra": check_misra(runner, sources, base),
+        **check_sources(sources, base, settings, load_fixed_rules()),
     }
     return {check: found for check, found in findings.items() if found}

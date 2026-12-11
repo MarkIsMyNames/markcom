@@ -7,7 +7,6 @@ Shared code for my projects: `markcom` for Python, `@markcom/i18n` and `@markcom
 - Python 3.13 or later, with uv, for `markcom` and `release-tools`
 - Node.js 24 or later, with pnpm 10.16 or later, for `@markcom/i18n` and `@markcom/web-config`
 - On Linux, a D-Bus session with a notification service, for `markcom[desktop]` notifications
-- cppcheck 2.13 or later, for `markcom[critical]`
 - pre-commit, to run the checks
 
 ## Quick start
@@ -53,7 +52,7 @@ Import from each module, such as `from markcom.runner import run`. The package i
 
 #### critical.json
 
-Every key is required; paths are relative to the file.
+Every key is required. Globs, and the paths in findings, are relative to the folder holding the file, and may climb out of it (`../firmware/**/*.c`).
 
 | Key | What it sets |
 |---|---|

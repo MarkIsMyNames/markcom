@@ -126,13 +126,13 @@ class SourceChecker:
 
     @staticmethod
     def parse(
-        paths: Sequence[Path], root: Path, settings: CriticalSettings, rules: FixedRules
+        paths: Sequence[Path], base: Path, settings: CriticalSettings, rules: FixedRules
     ) -> "SourceChecker":
         parser = Parser(C_LANGUAGE)
         return SourceChecker(
             tuple(
                 SourceFile(
-                    path.relative_to(root).as_posix(),
+                    path.relative_to(base, walk_up=True).as_posix(),
                     path.name,
                     parser.parse(path.read_bytes()).root_node,
                 )
@@ -340,9 +340,9 @@ def _takes_address(node: Node) -> bool:
 
 
 def check_sources(
-    paths: Sequence[Path], root: Path, settings: CriticalSettings, rules: FixedRules
+    paths: Sequence[Path], base: Path, settings: CriticalSettings, rules: FixedRules
 ) -> dict[str, list[str]]:
-    checker = SourceChecker.parse(paths, root, settings, rules)
+    checker = SourceChecker.parse(paths, base, settings, rules)
     return {
         "loop_bounds": checker.loop_bounds(),
         "function_length": checker.function_length(),

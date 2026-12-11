@@ -6,41 +6,22 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
+from cppcheck import get_cppcheck_dir
+
 from markcom.commands import CommandRunner
 
-CPPCHECK: Final = "cppcheck"
+CPPCHECK_DIR: Final = get_cppcheck_dir()
+CPPCHECK: Final = str(CPPCHECK_DIR / "cppcheck")
+MISRA_SCRIPT: Final = str(CPPCHECK_DIR / "addons" / "misra.py")
 # misra.py runs under the current interpreter
 PROGRAMS: Final = frozenset({CPPCHECK, sys.executable})
-ADDON_FOLDERS: Final = ("share/Cppcheck/addons", "share/cppcheck/addons")
-MISRA_SCRIPT: Final = "misra.py"
 DUMP_SUFFIX: Final = ".dump"
 FINDING_RE: Final = re.compile(
     r"^\[(?P<file>.+):(?P<line>\d+)\] \(style\) .*\[(?P<id>misra-c2012-[\d.]+)\]$"
 )
 
 
-class CppcheckMissingError(FileNotFoundError): ...
-
-
 class CppcheckFailedError(RuntimeError): ...
-
-
-def _cppcheck() -> Path:
-    found = shutil.which(CPPCHECK)
-    if found is None:
-        missing: str = "cppcheck is not on PATH"
-        raise CppcheckMissingError(missing)
-    return Path(found).resolve()
-
-
-def _misra_script(cppcheck: Path) -> Path:
-    prefix = cppcheck.parent.parent
-    for folder in ADDON_FOLDERS:
-        script = prefix / folder / MISRA_SCRIPT
-        if script.is_file():
-            return script
-    missing: str = f"{MISRA_SCRIPT} not found under {prefix}"
-    raise CppcheckMissingError(missing)
 
 
 def _dump(runner: CommandRunner, command: Sequence[str]) -> None:
@@ -66,18 +47,17 @@ def _findings(runner: CommandRunner, command: Sequence[str], copies: dict[str, s
     ]
 
 
-def check_misra(runner: CommandRunner, sources: Sequence[Path], root: Path) -> list[str]:
-    script = _misra_script(_cppcheck())
+def check_misra(runner: CommandRunner, sources: Sequence[Path], base: Path) -> list[str]:
     includes = [f"-I{folder}" for folder in sorted({source.parent for source in sources})]
     with tempfile.TemporaryDirectory() as scratch:
         copies: dict[str, str] = {}
         dumps: list[str] = []
-        for source in sources:
-            relative = source.relative_to(root)
-            copy = Path(scratch) / relative
+        for index, source in enumerate(sources):
+            # numbered folders keep same-named files apart, even outside base
+            copy = Path(scratch) / str(index) / source.name
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, copy)
-            copies[str(copy)] = relative.as_posix()
+            copies[str(copy)] = source.relative_to(base, walk_up=True).as_posix()
             # the copy sits elsewhere, so every source folder is an include path
             _dump(
                 runner,
@@ -91,5 +71,5 @@ def check_misra(runner: CommandRunner, sources: Sequence[Path], root: Path) -> l
             )
             dumps.append(f"{copy}{DUMP_SUFFIX}")
         return _findings(
-            runner, [sys.executable, str(script), "--quiet", "--no-summary", *dumps], copies
+            runner, [sys.executable, MISRA_SCRIPT, "--quiet", "--no-summary", *dumps], copies
         )

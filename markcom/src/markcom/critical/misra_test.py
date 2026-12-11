@@ -40,7 +40,7 @@ def test_check_misra_leaves_no_dump_files(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["planted.c"]
 
 
-def test_check_misra_reports_paths_relative_to_root(tmp_path):
+def test_check_misra_reports_paths_relative_to_base(tmp_path):
     found = run(tmp_path, "int counter;\n")
     assert found != []
     assert all(finding.startswith("planted.c:") for finding in found)
