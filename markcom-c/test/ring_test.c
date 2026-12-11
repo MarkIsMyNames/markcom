@@ -12,10 +12,10 @@ void tearDown(void) {}
 
 static void check_drop_oldest_keeps_newest(uint8_t* storage, size_t depth) {
   ring_t r;
-  ring_init(&r, storage, sizeof(uint32_t), depth);
+  ring_init(&r, storage, sizeof(uint32_t), depth, RING_FULL_DROP_OLDEST);
   uint32_t dropped = 0U;
   for (uint32_t i = 0U; i < depth + EXTRA; i++) {
-    if (ring_push_drop_oldest(&r, &i)) {
+    if (ring_push(&r, &i) == RING_PUSHED_DROPPING_OLDEST) {
       dropped++;
     }
   }
@@ -46,12 +46,12 @@ static void test_drop_oldest_depth_64(void) {
 static void test_reject_depth_8_when_full(void) {
   static uint8_t storage[COMMAND_DEPTH * sizeof(uint32_t)];
   ring_t r;
-  ring_init(&r, storage, sizeof(uint32_t), COMMAND_DEPTH);
+  ring_init(&r, storage, sizeof(uint32_t), COMMAND_DEPTH, RING_FULL_REJECT);
   for (uint32_t i = 0U; i < COMMAND_DEPTH; i++) {
-    TEST_ASSERT_TRUE(ring_push_reject(&r, &i));
+    TEST_ASSERT_EQUAL_INT(RING_PUSHED, ring_push(&r, &i));
   }
   const uint32_t late = COMMAND_DEPTH;
-  TEST_ASSERT_FALSE(ring_push_reject(&r, &late));
+  TEST_ASSERT_EQUAL_INT(RING_REJECTED, ring_push(&r, &late));
   uint32_t out = 1U;
   TEST_ASSERT_TRUE(ring_pop(&r, &out));
   TEST_ASSERT_EQUAL_UINT32(0U, out);
