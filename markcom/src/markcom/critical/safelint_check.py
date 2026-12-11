@@ -4,8 +4,6 @@ from typing import Final
 
 from safelint import DEFAULTS, SafetyEngine
 from safelint.rules.c_rules import (
-    ComplexMacroRule,
-    ConditionalCompilationRule,
     DynamicAllocationRule,
     RestrictedPointersRule,
 )
@@ -27,12 +25,8 @@ from markcom.critical.queries import (
 )
 from markcom.critical.settings import CriticalSettings, FixedRules
 
-# markcom's own checks are stricter where these overlap them
-SAFELINT_OFF: Final = (
-    UnboundedLoopRule.name,
-    ComplexMacroRule.name,
-    ConditionalCompilationRule.name,
-)
+# on in SafeLint's defaults; markcom's loop_bounds is stricter
+SAFELINT_OFF: Final = (UnboundedLoopRule.name,)
 
 # off in SafeLint's defaults
 SAFELINT_ON: Final = (
