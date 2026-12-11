@@ -140,8 +140,8 @@ jobs:
           # clang-check reconfigures without -D options, so the cache must hold them first
           idf.py -B build-clang -DIDF_TOOLCHAIN=clang -DMARKCOM_C_GIT_TAG="$MARKCOM_C_COMMIT" reconfigure
           idf.py -B build-clang clang-check --exit-code \
-            --include-paths build-clang/_deps/markcom_c-src/markcom-c/src \
-            --run-clang-tidy-options "-config-file=build-clang/_deps/markcom_c-src/markcom-c/.clang-tidy"
+            --include-paths "$PWD/build-clang/_deps/markcom_c-src/markcom-c/src" \
+            --run-clang-tidy-options "-config-file=$PWD/build-clang/_deps/markcom_c-src/markcom-c/.clang-tidy"
 
   release:
     if: github.event_name == 'push'
