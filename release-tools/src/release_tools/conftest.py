@@ -43,7 +43,8 @@ class Clone:
         Repo(ROOT).git(c="core.hooksPath=/dev/null").push(
             self.origin.working_dir, "HEAD:refs/heads/main"
         )
-        self.repo = Repo.clone_from(self.origin.working_dir, tmp_path / "work")
+        # copy objects: a hard link races git's background commit-graph write in the origin
+        self.repo = Repo.clone_from(self.origin.working_dir, tmp_path / "work", no_hardlinks=True)
         with self.repo.config_writer() as config:
             config.set_value("user", "name", "test")
             config.set_value("user", "email", "test@example.com")
