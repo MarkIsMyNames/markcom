@@ -6,8 +6,9 @@ from tree_sitter import Language, Node, Query, QueryCursor
 
 FOUND: Final = "found"
 NAME: Final = "name"
-# tree-sitter counts rows from 0, editors and compilers count lines from 1
+# tree-sitter counts rows and columns from 0, editors and compilers count from 1
 FIRST_LINE: Final = 1
+FIRST_COLUMN: Final = 1
 C_LANGUAGE: Final = Language(tree_sitter_c.language())
 FUNCTIONS: Final = Query(
     C_LANGUAGE,
@@ -32,13 +33,6 @@ BOUNDS: Final = Query(
           (parenthesized_expression (identifier))] @found
          (#match? @found "^(\\([a-z_0-9]+\\))?\\(?[A-Z][A-Z0-9_]*\\)?$"))""",
 )
-GLOBALS: Final = Query(
-    C_LANGUAGE,
-    """[(translation_unit (declaration declarator: (_) @found))
-        (preproc_ifdef (declaration declarator: (_) @found))
-        (preproc_if (declaration declarator: (_) @found))]""",
-)
-IDENTIFIERS: Final = Query(C_LANGUAGE, "(identifier) @found")
 DIRECTIVES: Final = Query(
     C_LANGUAGE,
     """[(preproc_if) (preproc_ifdef) (preproc_elif) (preproc_elifdef) (preproc_else)
@@ -98,12 +92,17 @@ def start_line(node: Node) -> int:
     return node.start_point.row + FIRST_LINE
 
 
-def end_line(node: Node) -> int:
-    return node.end_point.row + FIRST_LINE
-
-
 def named(query: Query, node: Node) -> Iterator[tuple[Node, str]]:
     for _, captures in QueryCursor(query).matches(node):
         (match,) = captures[FOUND]
         (name,) = captures[NAME]
         yield match, node_text(name)
+
+
+def node_at(root: Node, line: int, column_start: int | None, column_end: int | None) -> Node | None:
+    if column_start is None or column_end is None:
+        return None
+    row = line - FIRST_LINE
+    return root.descendant_for_point_range(
+        (row, column_start - FIRST_COLUMN), (row, column_end - FIRST_COLUMN)
+    )
