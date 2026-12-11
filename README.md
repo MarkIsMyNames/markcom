@@ -72,7 +72,7 @@ A static C11 library of modules for embedded projects written to the Power of Te
 | `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop` |
 | `ring_lock.h` | The one short lock around every push and pop. `MARKCOM_C_RING_LOCK=single` (default) is a never-nested check for single-threaded code; `none` leaves `ring_lock` and `ring_unlock` to the project (a FreeRTOS spinlock, a mutex, a test fake) |
 | `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer: `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
-| `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (65535); `CHECK` any tighter limit before calling |
+| `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (4093, the longest input on which it catches every error of up to 3 bits); `CHECK` any tighter limit before calling |
 
 Its version lives in `markcom-c/VERSION`, which the release tool bumps and `CMakeLists.txt` reads. Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:
 
