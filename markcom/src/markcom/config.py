@@ -4,6 +4,18 @@ from typing import Annotated, ClassVar
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
+CONFIG_PATH: Path = Path(__file__).with_name("config.json")
+
+# type statements resolve lazily, so the validators they name can come later
+type LogLevel = Annotated[str, AfterValidator(_check_log_level)]
+type LogFormat = Annotated[str, AfterValidator(_check_log_format)]
+type NonEmptyText = Annotated[str, Field(min_length=1)]
+type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+type Pixels = Annotated[int, Field(gt=0)]
+type PixelGap = Annotated[int, Field(ge=0)]
+type Seconds = Annotated[float, Field(gt=0)]
+type Count = Annotated[int, Field(ge=0)]
+
 
 class ConfigError(Exception): ...
 
@@ -23,9 +35,6 @@ def _check_log_level(level: str) -> str:
     return level
 
 
-type LogLevel = Annotated[str, AfterValidator(_check_log_level)]
-
-
 def _check_log_format(log_format: str) -> str:
     sample: logging.LogRecord = logging.makeLogRecord({"msg": "sample"})
     # formatting a sample too: validate=True alone passes an unknown field or stray %
@@ -34,9 +43,6 @@ def _check_log_format(log_format: str) -> str:
     except TypeError as error:
         raise ValueError(str(error)) from error
     return log_format
-
-
-type LogFormat = Annotated[str, AfterValidator(_check_log_format)]
 
 
 class BaseAppConfig(StrictModel):
@@ -54,13 +60,6 @@ def load_config[TConfig: StrictModel](path: Path, model: type[TConfig]) -> TConf
         raise ConfigError(invalid) from error
 
 
-CONFIG_PATH: Path = Path(__file__).with_name("config.json")
-
-type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
-type Pixels = Annotated[int, Field(gt=0)]
-type PixelGap = Annotated[int, Field(ge=0)]
-
-
 class TrayConfig(StrictModel):
     icon_size: Pixels
     badge_size: Pixels
@@ -74,10 +73,6 @@ class TrayConfig(StrictModel):
 class WindowConfig(StrictModel):
     width: Pixels
     height: Pixels
-
-
-type Seconds = Annotated[float, Field(gt=0)]
-type Count = Annotated[int, Field(ge=0)]
 
 
 class UiServerConfig(StrictModel):

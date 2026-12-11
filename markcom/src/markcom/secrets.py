@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import ClassVar, Final, Self
+from typing import Annotated, ClassVar, Final, Self
 
-from pydantic import ValidationError
+from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic_settings.sources import DotenvType
 
@@ -10,6 +10,8 @@ from markcom.config import ConfigError
 ENV_FILE: str = ".env"
 # Final: mypy takes literal key and keeps model_config's value type
 ENV_FILE_KEY: Final = "env_file"
+
+type NonEmptySecret = Annotated[SecretStr, Field(min_length=1)]
 
 
 class BaseSecrets(BaseSettings):

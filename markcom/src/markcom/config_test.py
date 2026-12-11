@@ -11,6 +11,7 @@ from markcom.config import (
     ExternalModel,
     LogFormat,
     MarkcomConfig,
+    NonEmptyText,
     StrictModel,
     load_config,
 )
@@ -111,3 +112,13 @@ def test_external_model_is_immutable() -> None:
     release: ExternalRelease = ExternalRelease(tag_name="v1")
     with pytest.raises(ValidationError):
         release.tag_name = "v2"
+
+
+class TextHolder(StrictModel):
+    name: NonEmptyText
+
+
+def test_non_empty_text_accepts_text_and_refuses_an_empty_string():
+    assert TextHolder(name="x").name == "x"
+    with pytest.raises(ValidationError):
+        TextHolder(name="")
