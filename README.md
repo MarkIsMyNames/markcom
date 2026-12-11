@@ -69,7 +69,8 @@ A static C11 library of modules for embedded projects written to the Power of Te
 | Header | What it does |
 |---|---|
 | `safe_assert.h` | `CHECK(cond)`: on failure `check_failed` calls the project's `void check_fail_safe(void)` (close a valve, stop a motor), prints the file and line to stderr, and aborts. markcom-c ships no `check_fail_safe`, so a project that forgets its safe state fails to link. `MARKCOM_C_CHECK=none` leaves `check_failed` to the project, for a target without stdio or one that must print from a critical section (ESP-IDF's `esp_rom_printf`) |
-| `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two up to `RING_MAX_CAPACITY`, `UINT16_MAX`): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop`. It takes no lock: code sharing a ring between tasks or interrupts wraps each call in its own |
+| `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two up to `RING_MAX_CAPACITY`, `UINT16_MAX`): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop`. |
+| `ring_lock.h` | `ring_lock` and `ring_unlock`, which the project defines: `ring.c` holds the lock briefly around every push and pop. A spinlock or critical section on an RTOS, empty functions in single-threaded code; markcom-c ships none |
 | `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer of up to `BITPACK_MAX_BYTES` (`UINT16_MAX`): `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
 | `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (`UINT16_MAX`, 65535); `CHECK` any tighter limit before calling |
 
