@@ -57,6 +57,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv]
+exclude-newer = "7 days"
+# SafeLint 2.19 adds the C rules critical needs
+exclude-newer-package = { safelint = false }
 # every orjson release has PYSEC-2026-4403..4406 with no fix; NiceGUI falls back to the json module without it
 override-dependencies = ["orjson; sys_platform == 'never'"]
 
