@@ -4,16 +4,7 @@ from typing import Annotated, ClassVar
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
-
-class ConfigError(Exception): ...
-
-
-class StrictModel(BaseModel):
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, strict=True)
-
-
-class ExternalModel(BaseModel):
-    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore", frozen=True)
+CONFIG_PATH: Path = Path(__file__).with_name("config.json")
 
 
 def _check_log_level(level: str) -> str:
@@ -37,6 +28,23 @@ def _check_log_format(log_format: str) -> str:
 
 
 type LogFormat = Annotated[str, AfterValidator(_check_log_format)]
+type NonEmptyText = Annotated[str, Field(min_length=1)]
+type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+type Pixels = Annotated[int, Field(gt=0)]
+type PixelGap = Annotated[int, Field(ge=0)]
+type Seconds = Annotated[float, Field(gt=0)]
+type Count = Annotated[int, Field(ge=0)]
+
+
+class ConfigError(Exception): ...
+
+
+class StrictModel(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class ExternalModel(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore", frozen=True)
 
 
 class BaseAppConfig(StrictModel):
@@ -54,13 +62,6 @@ def load_config[TConfig: StrictModel](path: Path, model: type[TConfig]) -> TConf
         raise ConfigError(invalid) from error
 
 
-CONFIG_PATH: Path = Path(__file__).with_name("config.json")
-
-type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
-type Pixels = Annotated[int, Field(gt=0)]
-type PixelGap = Annotated[int, Field(ge=0)]
-
-
 class TrayConfig(StrictModel):
     icon_size: Pixels
     badge_size: Pixels
@@ -74,10 +75,6 @@ class TrayConfig(StrictModel):
 class WindowConfig(StrictModel):
     width: Pixels
     height: Pixels
-
-
-type Seconds = Annotated[float, Field(gt=0)]
-type Count = Annotated[int, Field(ge=0)]
 
 
 class UiServerConfig(StrictModel):

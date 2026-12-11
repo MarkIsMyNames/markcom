@@ -3,7 +3,7 @@ from pydantic import SecretStr
 from pydantic_settings import SettingsConfigDict
 
 from markcom.config import ConfigError
-from markcom.secrets import BaseSecrets, NoSecrets, load_secrets
+from markcom.secrets import BaseSecrets, NonEmptySecret, NoSecrets, load_secrets
 
 
 class ExampleSecrets(BaseSecrets):
@@ -77,3 +77,13 @@ class ListedDotenvSecrets(ExampleSecrets):
 def test_a_list_of_env_files_is_refused(setup):
     with pytest.raises(TypeError):
         load_secrets(ListedDotenvSecrets, setup({}, "API_TOKEN=t\nPORT=1\n"))
+
+
+class TokenSecrets(BaseSecrets):
+    api_token: NonEmptySecret
+
+
+def test_non_empty_secret_refuses_an_empty_value(setup):
+    folder = setup({"API_TOKEN": ""}, None)
+    with pytest.raises(ConfigError):
+        load_secrets(TokenSecrets, folder)
