@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "check.h"
+#include "runtime_assertions.h"
 
 /* default check_failed; a project without stdio, or with a safer printer, sets MARKCOM_C_CHECK=none */
 void check_failed(const char* file, int line) {

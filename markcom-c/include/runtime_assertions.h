@@ -1,5 +1,5 @@
-#ifndef CHECK_H
-#define CHECK_H
+#ifndef RUNTIME_ASSERTIONS_H
+#define RUNTIME_ASSERTIONS_H
 
 /* each project defines this: put the system in its safe state (close a valve, stop a motor) */
 void check_fail_safe(void);

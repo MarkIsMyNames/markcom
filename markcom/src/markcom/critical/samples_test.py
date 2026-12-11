@@ -15,7 +15,7 @@ SETTINGS = {
 }
 CLEAN_SOURCE = """\
 #include <stdint.h>
-#include "check.h"
+#include "runtime_assertions.h"
 #include "twice.h"
 
 static int32_t twice(int32_t x) {
@@ -26,7 +26,7 @@ static int32_t twice(int32_t x) {
 """
 CLEAN_HEADER = "#ifndef TWICE_H\n#define TWICE_H\n#define LIMIT 4\n#endif\n"
 CHECK_HEADER = (
-    "#ifndef CHECK_H\n#define CHECK_H\n"
+    "#ifndef RUNTIME_ASSERTIONS_H\n#define RUNTIME_ASSERTIONS_H\n"
     "void check_failed(const char *file, int line);\n" + ASSERTION_DEFINE + "\n#endif\n"
 )
 

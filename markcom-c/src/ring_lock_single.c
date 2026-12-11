@@ -1,8 +1,8 @@
 /* single-threaded builds: no lock needed, only the never-nested check */
 #include <stdint.h>
 
-#include "check.h"
 #include "ring_lock.h"
+#include "runtime_assertions.h"
 
 static uint32_t ring_lock_depth;
 

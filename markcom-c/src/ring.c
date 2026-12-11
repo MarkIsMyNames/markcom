@@ -3,8 +3,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "check.h"
 #include "ring_lock.h"
+#include "runtime_assertions.h"
 
 void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t cap_pow2) {
   CHECK((r != NULL) && (storage != NULL) && (elem > 0U));

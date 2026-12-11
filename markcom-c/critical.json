@@ -23,22 +23,22 @@
     },
     {
       "rule": "misra-c2012-21.6",
-      "files": "src/check_stdio.c",
+      "files": "src/runtime_assertions_stdio.c",
       "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
     },
     {
       "rule": "misra-c2012-21.8",
-      "files": "src/check_stdio.c",
+      "files": "src/runtime_assertions_stdio.c",
       "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
     },
     {
       "rule": "side_effects",
-      "files": "src/check_stdio.c",
+      "files": "src/runtime_assertions_stdio.c",
       "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
     },
     {
       "rule": "side_effects_hidden",
-      "files": "src/check_stdio.c",
+      "files": "src/runtime_assertions_stdio.c",
       "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
     }
   ]

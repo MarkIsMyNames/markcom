@@ -1,4 +1,4 @@
-#include "check.h"
+#include "runtime_assertions.h"
 
 #include <signal.h>
 #include <stdbool.h>

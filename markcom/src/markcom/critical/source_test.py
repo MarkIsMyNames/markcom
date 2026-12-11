@@ -141,7 +141,7 @@ def test_preprocessor_detects_planted(tmp_path, source):
     [
         ('#ifndef PLANTED_H\n#define PLANTED_H\n#include "x.h"\n#define LIMIT 10\n#endif\n', "p.h"),
         ("#define NEGATIVE (-1)\n#define RATE 0.5f\n", "planted.c"),
-        (ASSERTION_DEFINE + "\n", "check.h"),
+        (ASSERTION_DEFINE + "\n", "runtime_assertions.h"),
     ],
 )
 def test_preprocessor_allows_guard_constants_and_assertion(tmp_path, source, name):
