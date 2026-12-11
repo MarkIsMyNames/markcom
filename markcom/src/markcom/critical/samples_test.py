@@ -11,10 +11,11 @@ SETTINGS = {
         "assertion_exempt": ["check_failed"],
         "globals": ["kept.c:kept"],
     },
+    "deviations": [],
 }
 CLEAN_SOURCE = """\
 #include <stdint.h>
-#include "check.h"
+#include "safe_assert.h"
 #include "twice.h"
 
 static int32_t twice(int32_t x) {
@@ -25,7 +26,7 @@ static int32_t twice(int32_t x) {
 """
 CLEAN_HEADER = "#ifndef TWICE_H\n#define TWICE_H\n#define LIMIT 4\n#endif\n"
 CHECK_HEADER = (
-    "#ifndef CHECK_H\n#define CHECK_H\n"
+    "#ifndef SAFE_ASSERT_H\n#define SAFE_ASSERT_H\n"
     "void check_failed(const char *file, int line);\n" + ASSERTION_DEFINE + "\n#endif\n"
 )
 

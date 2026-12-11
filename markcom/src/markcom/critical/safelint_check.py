@@ -12,7 +12,7 @@ from safelint.rules.function_length import FunctionLengthRule
 from safelint.rules.loop_safety import UnboundedLoopRule
 from safelint.rules.state_purity import GlobalMutationRule
 
-from markcom.critical.findings import AllowlistUse, Check, Finding, SourceFile
+from markcom.critical.findings import AllowlistUse, Check, DeviationUse, Finding, SourceFile
 from markcom.critical.queries import FUNCTIONS, named, node_at, node_text, start_line
 from markcom.critical.settings import Allowlists, CriticalSettings, FixedRules
 
@@ -65,6 +65,7 @@ def check_safelint(
     settings: CriticalSettings,
     rules: FixedRules,
     allow: AllowlistUse,
+    deviations: DeviationUse,
 ) -> Iterator[Finding]:
     engine = SafetyEngine(_safelint_config(settings, rules))
     for source in files:
@@ -73,7 +74,9 @@ def check_safelint(
         violations = list(result.violations)
         violations.extend(result.suppressed)
         for violation in violations:
-            if not _excused(allow, settings.allowlists, source, violation):
+            if not _excused(allow, settings.allowlists, source, violation) and not (
+                deviations.excuses(source.path, violation.rule)
+            ):
                 yield Finding(
                     Check.SAFELINT,
                     f"{source.path}:{violation.lineno}: {violation.rule}: {violation.message}",

@@ -69,6 +69,13 @@
       "versioning": "regex:^markcom-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     },
     {
+      "description": "markcom-c is pinned by its markcom-c-v<version> git tag; other markcom tags are not its versions",
+      "matchDepNames": [
+        "markcom-c"
+      ],
+      "versioning": "regex:^markcom-c-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
       "description": "Lock file maintenance: no stability wait, as each run rebuilds the lock and restarts the wait",
       "matchUpdateTypes": [
         "lockFileMaintenance"
@@ -83,5 +90,21 @@
       "rangeStrategy": "bump"
     }
   ],
-  "description": "Shared Renovate preset for every MarkIsMyNames repository; each repo's renovate.json extends github>MarkIsMyNames/markcom"
+  "description": "Shared Renovate preset for every MarkIsMyNames repository; each repo's renovate.json extends github>MarkIsMyNames/markcom",
+  "customManagers": [
+    {
+      "description": "markcom-c, fetched with CMake FetchContent and pinned by its markcom-c-v<version> tag",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)CMakeLists\\.txt$/",
+        "/\\.cmake$/"
+      ],
+      "matchStrings": [
+        "FetchContent_Declare\\(\\s*markcom_c\\b[^)]*?GIT_TAG\\s+(?<currentValue>markcom-c-v\\S+)"
+      ],
+      "depNameTemplate": "markcom-c",
+      "packageNameTemplate": "https://github.com/MarkIsMyNames/markcom.git",
+      "datasourceTemplate": "git-tags"
+    }
+  ]
 }

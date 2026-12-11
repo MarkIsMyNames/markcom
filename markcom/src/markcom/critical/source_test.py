@@ -1,5 +1,6 @@
 import pytest
 
+from markcom.critical.findings import DeviationUse
 from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_settings
 from markcom.critical.settings import load_fixed_rules
 from markcom.critical.source import check_sources
@@ -21,8 +22,13 @@ def findings(tmp_path, source, name="planted.c", settings=None, rules=None):
     path.write_text(source, encoding="utf-8")
     keep = tmp_path / "kept.c"
     keep.write_text(ALLOWLISTED + "static int kept;\n", encoding="utf-8")
+    settings = settings or make_settings()
     return check_sources(
-        [path, keep], tmp_path, settings or make_settings(), rules or load_fixed_rules()
+        [path, keep],
+        tmp_path,
+        settings,
+        rules or load_fixed_rules(),
+        DeviationUse(settings.deviations),
     )
 
 
@@ -135,7 +141,7 @@ def test_preprocessor_detects_planted(tmp_path, source):
     [
         ('#ifndef PLANTED_H\n#define PLANTED_H\n#include "x.h"\n#define LIMIT 10\n#endif\n', "p.h"),
         ("#define NEGATIVE (-1)\n#define RATE 0.5f\n", "planted.c"),
-        (ASSERTION_DEFINE + "\n", "check.h"),
+        (ASSERTION_DEFINE + "\n", "safe_assert.h"),
     ],
 )
 def test_preprocessor_allows_guard_constants_and_assertion(tmp_path, source, name):

@@ -89,9 +89,38 @@ jobs:
       - name: End-to-end tests
         run: pnpm run --if-present test:e2e
 
+  c-library:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: markcom-c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - name: Install clang-tidy and gcovr
+        run: sudo apt-get update && sudo apt-get install --yes clang-tidy gcovr
+      - name: Build with coverage
+        run: |
+          cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build
+      - name: Unity tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Tests with coverage gate
+        run: gcovr --root . --filter src/ --fail-under-line 85 build
+      - name: Lint
+        run: clang-tidy -p build --quiet src/*.c test/*.c
+      - name: Format check
+        run: uvx pre-commit run clang-format --all-files
+      - name: Power of Ten and MISRA C
+        # sys.exit prints the findings and fails when there are any
+        run: >-
+          uv run --locked --project ../markcom --no-dev --extra critical python -c
+          'import sys; from pathlib import Path; from markcom.critical import check_project;
+          sys.exit(check_project(Path("critical.json")) or None)'
+
   release:
     if: github.event_name == 'push'
-    needs: [python-libraries, web-libraries]
+    needs: [python-libraries, web-libraries, c-library]
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write

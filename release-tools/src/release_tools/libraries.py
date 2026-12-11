@@ -23,6 +23,8 @@ CODE_FOLDER: str = "src"
 PYPROJECT: str = "pyproject.toml"
 UV_LOCK: str = "uv.lock"
 PACKAGE_JSON: str = "package.json"
+# a CMake library keeps its version in this one-line file, which its CMakeLists.txt reads
+VERSION_FILE: str = "VERSION"
 VERSION_KEY: str = "version"
 NAME_KEY: str = "name"
 PROJECT_TABLE: str = "project"
@@ -137,9 +139,25 @@ class PnpmLibrary(Library):
         manifest_path.write_text(f"{text}\n", encoding=ENCODING)
 
 
+class CMakeLibrary(Library):
+    manifest: ClassVar[str] = VERSION_FILE
+    # C tests sit in test/, outside the code folders
+    tests: ClassVar[tuple[str, ...]] = ()
+
+    @override
+    @staticmethod
+    def _version(manifest: str) -> str:
+        return manifest.strip()
+
+    @override
+    def write_version(self, root: Path, version: Version) -> None:
+        (root / self._folder / self.manifest).write_text(f"{version}\n", encoding=ENCODING)
+
+
 KINDS: dict[LibraryKind, type[Library]] = {
     LibraryKind.UV: PythonLibrary,
     LibraryKind.PNPM: PnpmLibrary,
+    LibraryKind.CMAKE: CMakeLibrary,
 }
 
 

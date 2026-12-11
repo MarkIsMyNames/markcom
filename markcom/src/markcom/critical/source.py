@@ -5,7 +5,7 @@ from typing import Final
 
 from tree_sitter import Node, Parser
 
-from markcom.critical.findings import AllowlistUse, Check, Finding, SourceFile
+from markcom.critical.findings import AllowlistUse, Check, DeviationUse, Finding, SourceFile
 from markcom.critical.queries import (
     ADDRESSES,
     ALLOWED_DIRECTIVES,
@@ -100,7 +100,11 @@ class SourceChecker:
 
 
 def check_sources(
-    paths: Sequence[Path], base: Path, settings: CriticalSettings, rules: FixedRules
+    paths: Sequence[Path],
+    base: Path,
+    settings: CriticalSettings,
+    rules: FixedRules,
+    deviations: DeviationUse,
 ) -> dict[str, list[str]]:
     parser = Parser(C_LANGUAGE)
     files = tuple(
@@ -114,7 +118,7 @@ def check_sources(
     allow = AllowlistUse(settings.allowlists)
     checker = SourceChecker(files, settings, rules, allow)
     findings: list[Finding] = []
-    findings.extend(check_safelint(files, settings, rules, allow))
+    findings.extend(check_safelint(files, settings, rules, allow, deviations))
     findings.extend(checker.loop_bounds())
     findings.extend(checker.banned_calls())
     findings.extend(checker.preprocessor())

@@ -16,5 +16,5 @@
     "CHECK"
   ],
   "assertion_define": "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))",
-  "assertion_header": "check.h"
+  "assertion_header": "safe_assert.h"
 }

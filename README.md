@@ -1,6 +1,6 @@
 # markcom
 
-Shared code for my projects: `markcom` for Python, `@markcom/i18n` and `@markcom/web-config` for TypeScript, plus the release tool and CI workflows my other repositories call.
+Shared code for my projects: `markcom` for Python, `@markcom/i18n` and `@markcom/web-config` for TypeScript, `markcom-c` for embedded C, plus the release tool and CI workflows my other repositories call.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ Import from each module, such as `from markcom.runner import run`. The package i
 | `markcom.config` | `BaseAppConfig`, `ExternalModel` | none | Base for an app's `config.json` model, with `log_level`. Every field is required, unknown keys are rejected, and the model is immutable. `ExternalModel` is the base for JSON another program writes, such as an API response: unknown fields are ignored and the parsed model is immutable. | `class AppConfig(BaseAppConfig): poll_sec: int` |
 | `markcom.secrets` | `BaseSecrets`, `NoSecrets` | none | Base for secrets. Each field comes from its upper-case variable: the environment first, then the `.env` beside `config.json`. `NoSecrets` reads none and ignores `.env`. | `class AppSecrets(BaseSecrets): api_token: SecretStr` |
 | `markcom.kconfig` | `render_kconfig_defaults`, `write_kconfig_defaults`, `KconfigNameClashError`, `UnprintableValueError` | none | Turns loaded config and secrets models into ESP-IDF Kconfig defaults, `CONFIG_<prefix><FIELD>=<value>` per field. Nested models flatten with `_`; `int` is written bare, `bool` as `=y` or `# CONFIG_… is not set`, `str`, `SecretStr` and string enums quoted. Leaves out `BaseAppConfig` keys such as `log_level`. Raises `TypeError` for other types `UnprintableValueError` for an unprintable character in a string (never showing the value), and `KconfigNameClashError` for two fields with one name; both are `ValueError`s. The file is written only once every value has passed. | `write_kconfig_defaults(Path("sdkconfig.defaults.local"), "ROCKET_", [config, secrets])` |
-| `markcom.critical` | `check_project` | `critical` | Checks a C project against NASA/JPL's Power of Ten rules and MISRA C:2012, set by its `critical.json` (keys below). Returns findings keyed by check, `{}` when clean: `cppcheck` (every cppcheck warning, including every rule its MISRA addon has and syntax errors); `safelint` (SafeLint's C rules at full strength: jumps, recursion, functions of at most 60 lines, at least 2 assertions, no heap or `dynamic_calls`, no mutable globals, one level of pointers and no function-pointer declarations, parse errors, plus its nesting, complexity and side-effect rules; inline `nosafe` suppressions still count, and allowlisted globals and assertion-exempt functions are dropped); and markcom's own checks where neither covers the rule: `loop_bounds`, `banned_calls`, `preprocessor`, `pointers` and `stale_allowlist`. A glob matching no file raises. Fixed house style: a `for` bound is `<` or `<=` an UPPERCASE constant or a number, `for (;;)` only in a super-loop, include guards `#ifndef X_H` / `#define X_H`, other directives only `#include` and `#define NAME value`, one level of pointers, no function pointers or function addresses outside `callbacks`; no `strcmp`, `strcpy`, `strcat`, `strlen`, `sprintf`, `vsprintf`, `gets`, `atoi` or `atol`; assertions are `CHECK` plus the project's `assertion_names`, and the only function-like macro is `#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))` in `check.h` (all fixed in the package's `default.json`). cppcheck gets every source folder as an include path. | `assert check_project(Path(__file__).parent / "critical.json") == {}` |
+| `markcom.critical` | `check_project` | `critical` | Checks a C project against NASA/JPL's Power of Ten rules and MISRA C:2012, set by its `critical.json` (keys below). Returns findings keyed by check, `{}` when clean: `cppcheck` (every cppcheck warning, including every rule its MISRA addon has and syntax errors); `safelint` (SafeLint's C rules at full strength: jumps, recursion, functions of at most 60 lines, at least 2 assertions, no heap or `dynamic_calls`, no mutable globals, one level of pointers and no function-pointer declarations, parse errors, plus its nesting, complexity and side-effect rules; inline `nosafe` suppressions still count, and allowlisted globals and assertion-exempt functions are dropped); and markcom's own checks where neither covers the rule: `loop_bounds`, `banned_calls`, `preprocessor`, `pointers`, `stale_allowlist` and `stale_deviation`. A glob matching no file raises. Fixed house style: a `for` bound is `<` or `<=` an UPPERCASE constant or a number, `for (;;)` only in a super-loop, include guards `#ifndef X_H` / `#define X_H`, other directives only `#include` and `#define NAME value`, one level of pointers, no function pointers or function addresses outside `callbacks`; no `strcmp`, `strcpy`, `strcat`, `strlen`, `sprintf`, `vsprintf`, `gets`, `atoi` or `atol`; assertions are `CHECK` plus the project's `assertion_names`, and the only function-like macro is `#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))` in `safe_assert.h` (all fixed in the package's `default.json`). cppcheck gets every source folder as an include path. | `assert check_project(Path(__file__).parent / "critical.json") == {}` |
 | `markcom.commands` | `CommandRunner`, `SubprocessRunner`, `BackgroundProcess`, `CommandResult`, `CommandFailedError`, `RunnerFactory` | none | Runs programs from argument lists, never through a shell. Starts only the programs it was built with (else `PermissionError`), finds them on its given environment's `PATH`, and passes the child only that environment. `run` returns the `CompletedProcess` with stdout and stderr and never raises on a non-zero exit; call `check_returncode()` for that, which raises `CommandFailedError` (`subprocess.CalledProcessError`). `CommandResult` and `CommandFailedError` let callers type results and catch failures without importing `subprocess`; `RunnerFactory` types a function that builds a runner for a set of programs. `run_in_background` runs a program for a `with` block, then terminates it, killing it after `stop_timeout`. | `SubprocessRunner(frozenset({"pnpm"}), {"PATH": os.environ["PATH"]}).run(["pnpm", "install", "--frozen-lockfile"])` |
 | `markcom.notifier` | `FreedesktopNotifier`, `Notifier`, `Urgency` | `desktop` | Sends Linux desktop notifications over D-Bus from any thread. `send` returns at once; a failed send is logged, never raised. Give it the app's `.desktop` file ID so KDE Plasma keeps expired notifications in its history. | `FreedesktopNotifier("App", icon, "org.example.App")` |
 | `markcom.tray` | `Tray`, `TrayAction`, `TrayNotifications` | `window` | Tray icon. Left click opens or closes its target; right click shows its actions and Quit. While entered, ERROR log records become notifications for `error_display_sec`, CRITICAL ones stay until dismissed, and each adds to the badge. | `with Tray(app, icon, TrayNotifications(notifier, 8), window, [TrayAction("Sync", sync)]): app.exec()` |
@@ -60,6 +60,33 @@ Every key is required. Globs, and the paths in findings, are relative to the fol
 | `dynamic_calls` | Library calls that allocate when they create an object, such as FreeRTOS's `xTaskCreate`, banned everywhere (MISRA 21.3 already bans `malloc` and `free`) |
 | `assertion_names` | Assertion macros counted besides `CHECK`, such as FreeRTOS's `configASSERT` |
 | `allowlists` | `super_loops`, `callbacks` (functions whose address may be taken) and `assertion_exempt` as function names; `globals` as `file:name`. An entry that excuses no finding is reported under `stale_allowlist` |
+| `deviations` | MISRA-style deviation records: each has a `rule` (a cppcheck id such as `misra-c2012-8.7`, or a SafeLint rule such as `side_effects`), a `files` glob and the `reason`. cppcheck and SafeLint findings it covers are dropped; one that covers nothing is reported under `stale_deviation` |
+
+### markcom-c
+
+A static C11 library of modules for embedded projects written to the Power of Ten rules, with their Unity tests. Nothing in it is tied to one project or platform: each project supplies its fail-safe and can supply its own failure report. Every module passes `-Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result` (markcom-c's own sources only), clang-tidy and `markcom.critical`.
+
+| Header | What it does |
+|---|---|
+| `safe_assert.h` | `CHECK(cond)`: on failure `check_failed` calls the project's `void check_fail_safe(void)` (close a valve, stop a motor), prints the file and line to stderr, and aborts. markcom-c ships no `check_fail_safe`, so a project that forgets its safe state fails to link. `MARKCOM_C_CHECK=none` leaves `check_failed` to the project, for a target without stdio or one that must print from a critical section (ESP-IDF's `esp_rom_printf`) |
+| `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity 1 to `RING_MAX_CAPACITY`, `UINT16_MAX`): `ring_init` (which also sets what a full ring does: `RING_FULL_DROP_OLDEST` or `RING_FULL_REJECT`), `ring_push` (returns `RING_PUSHED`, `RING_PUSHED_DROPPING_OLDEST` or `RING_REJECTED`), `ring_pop` |
+| `ring_lock.h` | `ring_lock` and `ring_unlock`, which the project defines: `ring.c` holds the lock briefly around every push and pop. A spinlock or critical section on an RTOS, empty functions in single-threaded code; markcom-c ships none |
+| `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer of up to `BITPACK_MAX_BYTES` (`UINT16_MAX`): `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
+| `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (`UINT16_MAX`, 65535); `CHECK` any tighter limit before calling |
+
+Its version lives in `markcom-c/VERSION`, which the release tool bumps and `CMakeLists.txt` reads. Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(markcom_c
+  GIT_REPOSITORY https://github.com/MarkIsMyNames/markcom.git
+  GIT_TAG markcom-c-v0.1.0
+  SOURCE_SUBDIR markcom-c)
+FetchContent_MakeAvailable(markcom_c)
+target_link_libraries(app PRIVATE markcom_c)
+```
+
+In an ESP-IDF component, link it to `${COMPONENT_LIB}` instead; IDF's toolchain builds it like any other CMake library.
 
 ### @markcom/i18n
 
@@ -88,7 +115,7 @@ Each entry point is a separate import, so a site loads only what it uses. Types 
 
 ## Commands
 
-Run the `uv` commands in `markcom/` and `release-tools/`, and the `pnpm` commands in `markcom-i18n/` and `markcom-web-config/`.
+Run the `uv` commands in `markcom/` and `release-tools/`, the `pnpm` commands in `markcom-i18n/` and `markcom-web-config/`, and the C commands in `markcom-c/`.
 
 | Command | What it does |
 |---|---|
@@ -109,3 +136,8 @@ Run the `uv` commands in `markcom/` and `release-tools/`, and the `pnpm` command
 | `pnpm run format:check` | Format check (Prettier) |
 | `pnpm run typecheck` | Type check (tsc) |
 | `pnpm run audit` | Dependency audit (pnpm audit) |
+| `cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` | Builds markcom-c and its Unity tests with coverage |
+| `ctest --test-dir build --output-on-failure` | Unity tests |
+| `gcovr --root . --filter src/ --fail-under-line 85 build` | Coverage gate (gcovr) |
+| `clang-tidy -p build --quiet src/*.c test/*.c` | Lint (clang-tidy) |
+| `uv run --project ../markcom python -c 'import sys; from pathlib import Path; from markcom.critical import check_project; sys.exit(check_project(Path("critical.json")) or None)'` | Power of Ten and MISRA C (`markcom.critical`) |

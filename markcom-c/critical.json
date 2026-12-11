@@ -1,0 +1,43 @@
+{
+  "sources": [
+    "include/*.h",
+    "src/*.c"
+  ],
+  "dynamic_calls": [],
+  "assertion_names": [],
+  "allowlists": {
+    "super_loops": [],
+    "callbacks": [],
+    "assertion_exempt": [
+      "check_failed"
+    ],
+    "globals": []
+  },
+  "deviations": [
+    {
+      "rule": "misra-c2012-8.7",
+      "files": "src/*.c",
+      "reason": "a library's public functions are called from the projects that use it, never from a second markcom-c file"
+    },
+    {
+      "rule": "misra-c2012-21.6",
+      "files": "src/safe_assert_stdio.c",
+      "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
+    },
+    {
+      "rule": "misra-c2012-21.8",
+      "files": "src/safe_assert_stdio.c",
+      "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
+    },
+    {
+      "rule": "side_effects",
+      "files": "src/safe_assert_stdio.c",
+      "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
+    },
+    {
+      "rule": "side_effects_hidden",
+      "files": "src/safe_assert_stdio.c",
+      "reason": "the default check_failed must print to stderr and stop; a project without stdio defines its own"
+    }
+  ]
+}
