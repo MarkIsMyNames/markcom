@@ -17,7 +17,7 @@ def project(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "twice.c").write_text(CLEAN_SOURCE, encoding="utf-8")
     (tmp_path / "src" / "twice.h").write_text(CLEAN_HEADER, encoding="utf-8")
-    (tmp_path / "src" / "runtime_assertions.h").write_text(CHECK_HEADER, encoding="utf-8")
+    (tmp_path / "src" / "safe_assert.h").write_text(CHECK_HEADER, encoding="utf-8")
     settings = {**SETTINGS, "allowlists": {k: [] for k in SETTINGS["allowlists"]}}
     (tmp_path / "critical.json").write_text(json.dumps(settings), encoding="utf-8")
     return tmp_path

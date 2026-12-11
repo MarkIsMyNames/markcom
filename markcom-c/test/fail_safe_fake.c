@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#include "runtime_assertions.h"
+#include "safe_assert.h"
 
 uint32_t fail_safe_fake_calls;
 

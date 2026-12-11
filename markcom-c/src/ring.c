@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "ring_lock.h"
-#include "runtime_assertions.h"
+#include "safe_assert.h"
 
 void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t cap_pow2) {
   CHECK((r != NULL) && (storage != NULL) && (elem > 0U));

@@ -1,4 +1,4 @@
-#include "runtime_assertions.h"
+#include "safe_assert.h"
 
 #include <signal.h>
 #include <stdbool.h>

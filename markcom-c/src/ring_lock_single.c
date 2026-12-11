@@ -2,7 +2,7 @@
 #include <stdint.h>
 
 #include "ring_lock.h"
-#include "runtime_assertions.h"
+#include "safe_assert.h"
 
 static uint32_t ring_lock_depth;
 

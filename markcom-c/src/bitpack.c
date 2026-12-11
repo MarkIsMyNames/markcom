@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "runtime_assertions.h"
+#include "safe_assert.h"
 
 enum { BITS_PER_BYTE = 8, MAX_FIELD_BITS = 32, MAX_BUFFER_BYTES = 4096 };
 
