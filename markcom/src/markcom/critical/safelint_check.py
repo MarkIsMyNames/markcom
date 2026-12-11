@@ -11,8 +11,9 @@ from safelint.rules.documentation import MissingAssertionsRule
 from safelint.rules.function_length import FunctionLengthRule
 from safelint.rules.loop_safety import UnboundedLoopRule
 from safelint.rules.state_purity import GlobalMutationRule
+from tree_sitter import Node
 
-from markcom.critical.findings import Check, Excuse, Finding, SourceFile
+from markcom.critical.findings import AllowlistUse, Check, Finding, SourceFile
 from markcom.critical.queries import (
     FUNCTIONS,
     GLOBALS,
@@ -55,17 +56,21 @@ def _safelint_config(settings: CriticalSettings, rules: FixedRules) -> dict[str,
     return config
 
 
-def _excuse(settings: CriticalSettings, source: SourceFile, rule: str, line: int) -> Excuse | None:
-    allow = settings.allowlists
+def _declared_name(declarator: Node) -> str:
+    # a declarator's first identifier is the name it declares
+    return node_text(min(captured(IDENTIFIERS, declarator), key=lambda name: name.start_byte))
+
+
+def _excused(
+    allow: AllowlistUse, settings: CriticalSettings, source: SourceFile, rule: str, line: int
+) -> bool:
+    lists = settings.allowlists
     if rule == GlobalMutationRule.name:
-        # a declarator's first identifier is the name it declares
-        names = (
-            node_text(min(captured(IDENTIFIERS, node), key=lambda name: name.start_byte))
+        return any(
+            allow.excuses(lists.globals, f"{source.file.name}:{_declared_name(node)}")
             for node in captured(GLOBALS, source.root)
             if start_line(node) == line
         )
-        name = next(names, None)
-        return None if name is None else Excuse(allow.globals, f"{source.file.name}:{name}")
     if rule == MissingAssertionsRule.name:
         # the innermost enclosing function comes last
         enclosing = [
@@ -73,13 +78,16 @@ def _excuse(settings: CriticalSettings, source: SourceFile, rule: str, line: int
             for function, name in named(FUNCTIONS, source.root)
             if start_line(function) <= line <= end_line(function)
         ]
-        function_name = next(reversed(enclosing), None)
-        return None if function_name is None else Excuse(allow.assertion_exempt, function_name)
-    return None
+        innermost = next(reversed(enclosing), None)
+        return innermost is not None and allow.excuses(lists.assertion_exempt, innermost)
+    return False
 
 
 def check_safelint(
-    files: tuple[SourceFile, ...], settings: CriticalSettings, rules: FixedRules
+    files: tuple[SourceFile, ...],
+    settings: CriticalSettings,
+    rules: FixedRules,
+    allow: AllowlistUse,
 ) -> Iterator[Finding]:
     engine = SafetyEngine(_safelint_config(settings, rules))
     for source in files:
@@ -88,8 +96,8 @@ def check_safelint(
         violations = list(result.violations)
         violations.extend(result.suppressed)
         for violation in violations:
-            yield Finding(
-                Check.SAFELINT,
-                f"{source.path}:{violation.lineno}: {violation.rule}: {violation.message}",
-                _excuse(settings, source, violation.rule, violation.lineno),
-            )
+            if not _excused(allow, settings, source, violation.rule, violation.lineno):
+                yield Finding(
+                    Check.SAFELINT,
+                    f"{source.path}:{violation.lineno}: {violation.rule}: {violation.message}",
+                )

@@ -4,6 +4,8 @@ from pathlib import Path
 
 from tree_sitter import Node
 
+from markcom.critical.settings import Allowlists
+
 
 class Check(StrEnum):
     SAFELINT = "safelint"
@@ -21,17 +23,30 @@ class SourceFile:
     root: Node
 
 
-@dataclass(frozen=True)
-class Excuse:
-    allowlist: list[str]
-    entry: str
+class AllowlistUse:
+    """Excuses findings by allowlist entry and remembers which entries were used."""
 
-    def applies(self) -> bool:
-        return self.entry in self.allowlist
+    def __init__(self, allowlists: Allowlists) -> None:
+        self._allowlists = allowlists
+        self._used: list[tuple[list[str], str]] = []
+
+    def excuses(self, allowlist: list[str], entry: str) -> bool:
+        if entry not in allowlist:
+            return False
+        self._used.append((allowlist, entry))
+        return True
+
+    def stale(self) -> list[str]:
+        # pydantic models iterate as (field, value): each allowlist with its name
+        return [
+            f"{kind} entry {entry} excuses nothing"
+            for kind, entries in self._allowlists
+            for entry in entries
+            if not any(used is entries and name == entry for used, name in self._used)
+        ]
 
 
 @dataclass(frozen=True)
 class Finding:
     check: Check
     text: str
-    excuse: Excuse | None
