@@ -13,9 +13,7 @@ from markcom.config import ExternalModel
 CPPCHECK: Final = str(get_cppcheck_dir() / "cppcheck")
 # the MISRA addon runs under the current interpreter
 PROGRAMS: Final = frozenset({CPPCHECK, sys.executable})
-MISRA_PREFIX: Final = "misra-c2012-"
-ERROR_LEVEL: Final = "error"
-# the addon's findings are style warnings, so style must be on; SARIF goes to stderr
+# style turns on cppcheck's own warnings and the MISRA addon's; SARIF goes to stderr
 CPPCHECK_ARGS: Final = (
     "--addon=misra",
     f"--addon-python={sys.executable}",
@@ -43,7 +41,6 @@ class SarifLocation(ExternalModel):
 
 class SarifResult(ExternalModel):
     rule_id: str = Field(alias="ruleId")
-    level: str
     locations: list[SarifLocation]
 
 
@@ -58,7 +55,7 @@ class SarifLog(ExternalModel):
 class CppcheckFailedError(RuntimeError): ...
 
 
-def check_misra(runner: CommandRunner, sources: Sequence[Path], base: Path) -> list[str]:
+def check_cppcheck(runner: CommandRunner, sources: Sequence[Path], base: Path) -> list[str]:
     includes = [f"-I{folder}" for folder in sorted({source.parent for source in sources})]
     command = [CPPCHECK]
     command.extend(CPPCHECK_ARGS)
@@ -72,14 +69,9 @@ def check_misra(runner: CommandRunner, sources: Sequence[Path], base: Path) -> l
     results = [
         found for run in SarifLog.model_validate_json(result.stderr).runs for found in run.results
     ]
-    errors = [found.rule_id for found in results if found.level == ERROR_LEVEL]
-    if errors:
-        failed = f"cppcheck failed: {errors}"
-        raise CppcheckFailedError(failed)
     return [
         f"{Path(location.artifact_location.uri).relative_to(base, walk_up=True).as_posix()}"
         f":{location.region.start_line}: {found.rule_id}"
         for found in results
-        if found.rule_id.startswith(MISRA_PREFIX)
         for location in (place.physical_location for place in found.locations)
     ]

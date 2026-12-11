@@ -3,9 +3,9 @@ from pathlib import Path
 
 from markcom.commands import SubprocessRunner
 from markcom.config import load_config
-from markcom.critical.misra import PROGRAMS, check_misra
 from markcom.critical.settings import CriticalSettings, load_fixed_rules
 from markcom.critical.source import check_sources
+from markcom.critical.static_analysis import PROGRAMS, check_cppcheck
 
 
 def _matching(base: Path, patterns: list[str]) -> list[Path]:
@@ -26,7 +26,7 @@ def check_project(settings_path: Path) -> dict[str, list[str]]:
     sources = _matching(base, settings.sources)
     runner = SubprocessRunner(PROGRAMS, os.environ)
     findings = {
-        "misra": check_misra(runner, sources, base),
+        "cppcheck": check_cppcheck(runner, sources, base),
         **check_sources(sources, base, settings, load_fixed_rules()),
     }
     return {check: found for check, found in findings.items() if found}
