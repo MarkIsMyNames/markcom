@@ -1,7 +1,6 @@
 # Disabled checks, one reason each:
 # clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling: wants Annex K *_s functions, which glibc and newlib lack; bounded memset/memcpy are the house rule
 # bugprone-easily-swappable-parameters: the ring and bit packer take same-typed sizes (element, capacity, bits); a typedef per argument adds noise, not safety
-# readability-identifier-length: short loop and bit-field names (i, w, r) are clearer than padded ones
 Checks: >
   bugprone-*,
   cert-*,
@@ -11,10 +10,12 @@ Checks: >
   portability-*,
   readability-*,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
-  -bugprone-easily-swappable-parameters,
-  -readability-identifier-length
+  -bugprone-easily-swappable-parameters
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/markcom-c/(include|src|test)/.*'
 CheckOptions:
+  # no single-letter names anywhere, loop counters included
+  readability-identifier-length.IgnoredLoopCounterNames: '^$'
+  readability-identifier-length.MinimumLoopCounterNameLength: 3
   # Unity's macros live in unity_internals.h, which tests reach through unity.h as Unity intends
   misc-include-cleaner.IgnoreHeaders: 'unity_internals\.h'

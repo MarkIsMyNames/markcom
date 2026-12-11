@@ -25,8 +25,8 @@ typedef struct ring {
 } ring_t;
 
 /* storage holds capacity * elem bytes */
-void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t capacity, ring_when_full_t when_full);
-ring_push_result_t ring_push(ring_t* r, const void* e);
-bool ring_pop(ring_t* r, void* out);
+void ring_init(ring_t* ring, uint8_t* storage, size_t elem, size_t capacity, ring_when_full_t when_full);
+ring_push_result_t ring_push(ring_t* ring, const void* element);
+bool ring_pop(ring_t* ring, void* element_out);
 
 #endif

@@ -28,11 +28,11 @@ void tearDown(void) {}
 
 static void test_lsb_first_layout(void) {
   uint8_t buf[PACKED_BYTES];
-  bit_writer_t w;
-  bit_writer_init(&w, buf, sizeof buf);
-  bit_write(&w, LOW_NIBBLE, NIBBLE_BITS);
-  bit_write(&w, HIGH_NIBBLE, NIBBLE_BITS);
-  bit_write(&w, NINE_BIT_MAX, NINE_BITS);
+  bit_writer_t writer;
+  bit_writer_init(&writer, buf, sizeof buf);
+  bit_write(&writer, LOW_NIBBLE, NIBBLE_BITS);
+  bit_write(&writer, HIGH_NIBBLE, NIBBLE_BITS);
+  bit_write(&writer, NINE_BIT_MAX, NINE_BITS);
   const uint8_t expected[] = {0xA5U, 0xFFU, 0x01U};
   TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, buf, PACKED_BYTES);
 }
@@ -48,24 +48,24 @@ static void test_round_trip_widths(void) {
                {UINT32_MAX, WORD_BITS},
                {SEVENTEEN_BIT_VALUE, SEVENTEEN_BITS}};
   uint8_t buf[ROUND_TRIP_BYTES];
-  bit_writer_t w;
-  bit_writer_init(&w, buf, sizeof buf);
-  for (size_t i = 0U; i < sizeof cases / sizeof cases[0]; i++) {
-    bit_write(&w, cases[i].value, cases[i].bits);
+  bit_writer_t writer;
+  bit_writer_init(&writer, buf, sizeof buf);
+  for (size_t index = 0U; index < sizeof cases / sizeof cases[0]; index++) {
+    bit_write(&writer, cases[index].value, cases[index].bits);
   }
-  bit_reader_t r;
-  bit_reader_init(&r, buf, sizeof buf);
-  for (size_t i = 0U; i < sizeof cases / sizeof cases[0]; i++) {
-    TEST_ASSERT_EQUAL_HEX32(cases[i].value, bit_read(&r, cases[i].bits));
+  bit_reader_t reader;
+  bit_reader_init(&reader, buf, sizeof buf);
+  for (size_t index = 0U; index < sizeof cases / sizeof cases[0]; index++) {
+    TEST_ASSERT_EQUAL_HEX32(cases[index].value, bit_read(&reader, cases[index].bits));
   }
 }
 
 static void test_init_clears_buffer(void) {
   uint8_t buf[PACKED_BYTES];
   (void)memset(buf, FILL_BYTE, sizeof buf);
-  bit_writer_t w;
-  bit_writer_init(&w, buf, sizeof buf);
-  bit_write(&w, 0U, 1U);
+  bit_writer_t writer;
+  bit_writer_init(&writer, buf, sizeof buf);
+  bit_write(&writer, 0U, 1U);
   const uint8_t zero[] = {0U, 0U, 0U};
   TEST_ASSERT_EQUAL_HEX8_ARRAY(zero, buf, PACKED_BYTES);
 }

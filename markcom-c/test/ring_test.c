@@ -11,21 +11,21 @@ void setUp(void) {}
 void tearDown(void) {}
 
 static void check_drop_oldest_keeps_newest(uint8_t* storage, size_t depth) {
-  ring_t r;
-  ring_init(&r, storage, sizeof(uint32_t), depth, RING_FULL_DROP_OLDEST);
+  ring_t ring;
+  ring_init(&ring, storage, sizeof(uint32_t), depth, RING_FULL_DROP_OLDEST);
   uint32_t dropped = 0U;
-  for (uint32_t i = 0U; i < depth + EXTRA; i++) {
-    if (ring_push(&r, &i) == RING_PUSHED_DROPPING_OLDEST) {
+  for (uint32_t value = 0U; value < depth + EXTRA; value++) {
+    if (ring_push(&ring, &value) == RING_PUSHED_DROPPING_OLDEST) {
       dropped++;
     }
   }
   TEST_ASSERT_EQUAL_UINT32(EXTRA, dropped);
   uint32_t out = 0U;
-  for (uint32_t i = EXTRA; i < depth + EXTRA; i++) {
-    TEST_ASSERT_TRUE(ring_pop(&r, &out));
-    TEST_ASSERT_EQUAL_UINT32(i, out);
+  for (uint32_t value = EXTRA; value < depth + EXTRA; value++) {
+    TEST_ASSERT_TRUE(ring_pop(&ring, &out));
+    TEST_ASSERT_EQUAL_UINT32(value, out);
   }
-  TEST_ASSERT_FALSE(ring_pop(&r, &out));
+  TEST_ASSERT_FALSE(ring_pop(&ring, &out));
 }
 
 static void test_drop_oldest_depth_4(void) {
@@ -45,15 +45,15 @@ static void test_drop_oldest_depth_64(void) {
 
 static void test_reject_depth_8_when_full(void) {
   static uint8_t storage[COMMAND_DEPTH * sizeof(uint32_t)];
-  ring_t r;
-  ring_init(&r, storage, sizeof(uint32_t), COMMAND_DEPTH, RING_FULL_REJECT);
-  for (uint32_t i = 0U; i < COMMAND_DEPTH; i++) {
-    TEST_ASSERT_EQUAL_INT(RING_PUSHED, ring_push(&r, &i));
+  ring_t ring;
+  ring_init(&ring, storage, sizeof(uint32_t), COMMAND_DEPTH, RING_FULL_REJECT);
+  for (uint32_t value = 0U; value < COMMAND_DEPTH; value++) {
+    TEST_ASSERT_EQUAL_INT(RING_PUSHED, ring_push(&ring, &value));
   }
   const uint32_t late = COMMAND_DEPTH;
-  TEST_ASSERT_EQUAL_INT(RING_REJECTED, ring_push(&r, &late));
+  TEST_ASSERT_EQUAL_INT(RING_REJECTED, ring_push(&ring, &late));
   uint32_t out = 1U;
-  TEST_ASSERT_TRUE(ring_pop(&r, &out));
+  TEST_ASSERT_TRUE(ring_pop(&ring, &out));
   TEST_ASSERT_EQUAL_UINT32(0U, out);
 }
 

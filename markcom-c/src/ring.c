@@ -6,54 +6,48 @@
 #include "ring_lock.h"
 #include "safe_assert.h"
 
-void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t capacity, ring_when_full_t when_full) {
-  CHECK((r != NULL) && (storage != NULL) && (elem > 0U));
+void ring_init(ring_t* ring, uint8_t* storage, size_t elem, size_t capacity, ring_when_full_t when_full) {
+  CHECK((ring != NULL) && (storage != NULL) && (elem > 0U));
   CHECK((capacity > 0U) && (capacity <= RING_MAX_CAPACITY));
   CHECK((when_full == RING_FULL_DROP_OLDEST) || (when_full == RING_FULL_REJECT));
-  r->storage = storage;
-  r->elem = elem;
-  r->capacity = capacity;
-  r->head = 0U;
-  r->count = 0U;
-  r->when_full = when_full;
+  ring->storage = storage;
+  ring->elem = elem;
+  ring->capacity = capacity;
+  ring->head = 0U;
+  ring->count = 0U;
+  ring->when_full = when_full;
 }
 
-static void ring_write_tail(ring_t* r, const void* e) {
-  CHECK((r != NULL) && (e != NULL));
-  CHECK(r->count < r->capacity);
-  const size_t slot = (r->head + r->count) % r->capacity;
-  (void)memcpy(&r->storage[slot * r->elem], e, r->elem);
-  r->count++;
-}
-
-bool ring_pop(ring_t* r, void* out) {
-  CHECK((r != NULL) && (out != NULL));
+bool ring_pop(ring_t* ring, void* element_out) {
+  CHECK((ring != NULL) && (element_out != NULL));
   ring_lock();
-  CHECK(r->count <= r->capacity);
-  const bool has_item = r->count > 0U;
+  CHECK(ring->count <= ring->capacity);
+  const bool has_item = ring->count > 0U;
   if (has_item) {
-    (void)memcpy(out, &r->storage[r->head * r->elem], r->elem);
-    r->head = (r->head + 1U) % r->capacity;
-    r->count--;
+    (void)memcpy(element_out, &ring->storage[ring->head * ring->elem], ring->elem);
+    ring->head = (ring->head + 1U) % ring->capacity;
+    ring->count--;
   }
   ring_unlock();
   return has_item;
 }
 
-ring_push_result_t ring_push(ring_t* r, const void* e) {
-  CHECK((r != NULL) && (e != NULL));
+ring_push_result_t ring_push(ring_t* ring, const void* element) {
+  CHECK((ring != NULL) && (element != NULL));
   ring_lock();
-  CHECK(r->count <= r->capacity);
+  CHECK(ring->count <= ring->capacity);
   ring_push_result_t result = RING_PUSHED;
-  if (r->count == r->capacity) {
-    result = (r->when_full == RING_FULL_DROP_OLDEST) ? RING_PUSHED_DROPPING_OLDEST : RING_REJECTED;
+  if (ring->count == ring->capacity) {
+    result = (ring->when_full == RING_FULL_DROP_OLDEST) ? RING_PUSHED_DROPPING_OLDEST : RING_REJECTED;
   }
   if (result == RING_PUSHED_DROPPING_OLDEST) {
-    r->head = (r->head + 1U) % r->capacity;
-    r->count--;
+    ring->head = (ring->head + 1U) % ring->capacity;
+    ring->count--;
   }
   if (result != RING_REJECTED) {
-    ring_write_tail(r, e);
+    const size_t slot = (ring->head + ring->count) % ring->capacity;
+    (void)memcpy(&ring->storage[slot * ring->elem], element, ring->elem);
+    ring->count++;
   }
   ring_unlock();
   return result;

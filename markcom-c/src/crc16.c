@@ -14,9 +14,9 @@ uint16_t crc16_ccitt_false(const uint8_t* data, size_t len) {
   CHECK(data != NULL);
   CHECK(len <= CRC16_MAX_BYTES);
   uint32_t crc = CRC_INIT;
-  for (size_t i = 0U; (i < len) && (i < CRC16_MAX_BYTES); i++) {
-    crc ^= (uint32_t)data[i] << BYTE_BITS;
-    for (unsigned b = 0U; b < BYTE_BITS; b++) {
+  for (size_t byte_index = 0U; (byte_index < len) && (byte_index < CRC16_MAX_BYTES); byte_index++) {
+    crc ^= (uint32_t)data[byte_index] << BYTE_BITS;
+    for (unsigned bit_index = 0U; bit_index < BYTE_BITS; bit_index++) {
       crc = ((crc & CRC_TOP_BIT) != 0U) ? ((crc << 1U) ^ CRC_POLY) : (crc << 1U);
       crc &= CRC_MASK;
     }
