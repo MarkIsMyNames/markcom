@@ -8,7 +8,8 @@
 /* largest capacity: a 16-bit count's range */
 enum { RING_MAX_CAPACITY = UINT16_MAX };
 
-/* fixed-capacity ring over caller storage; capacity a power of two */
+/* fixed-capacity ring over caller storage; capacity a power of two; no lock: callers sharing a ring lock around each
+ * call */
 typedef struct ring {
   uint8_t* storage;
   size_t elem;

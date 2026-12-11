@@ -11,9 +11,7 @@
     "assertion_exempt": [
       "check_failed"
     ],
-    "globals": [
-      "ring_lock_single.c:ring_lock_depth"
-    ]
+    "globals": []
   },
   "deviations": [
     {
