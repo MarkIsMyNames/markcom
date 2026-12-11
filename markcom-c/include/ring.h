@@ -8,18 +8,17 @@
 /* largest capacity: a 16-bit count's range */
 enum { RING_MAX_CAPACITY = UINT16_MAX };
 
-/* fixed-capacity ring over caller storage; capacity a power of two; no lock: callers sharing a ring lock around each
- * call */
+/* fixed-capacity ring over caller storage; ring_lock.h's lock is the project's */
 typedef struct ring {
   uint8_t* storage;
   size_t elem;
-  size_t mask;
+  size_t capacity;
   size_t head;
   size_t count;
 } ring_t;
 
-/* storage holds cap_pow2 * elem bytes */
-void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t cap_pow2);
+/* storage holds capacity * elem bytes */
+void ring_init(ring_t* r, uint8_t* storage, size_t elem, size_t capacity);
 /* true if it dropped the oldest */
 bool ring_push_drop_oldest(ring_t* r, const void* e);
 /* false if full */

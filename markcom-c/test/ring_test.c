@@ -5,7 +5,7 @@
 
 #include "unity.h"
 
-enum { STATUS_DEPTH = 4, FRAME_DEPTH = 64, COMMAND_DEPTH = 8, EXTRA = 3 };
+enum { STATUS_DEPTH = 4, ODD_DEPTH = 6, FRAME_DEPTH = 64, COMMAND_DEPTH = 8, EXTRA = 3 };
 
 void setUp(void) {}
 void tearDown(void) {}
@@ -33,6 +33,11 @@ static void test_drop_oldest_depth_4(void) {
   check_drop_oldest_keeps_newest(storage, STATUS_DEPTH);
 }
 
+static void test_drop_oldest_depth_6(void) {
+  static uint8_t storage[ODD_DEPTH * sizeof(uint32_t)];
+  check_drop_oldest_keeps_newest(storage, ODD_DEPTH);
+}
+
 static void test_drop_oldest_depth_64(void) {
   static uint8_t storage[FRAME_DEPTH * sizeof(uint32_t)];
   check_drop_oldest_keeps_newest(storage, FRAME_DEPTH);
@@ -55,6 +60,7 @@ static void test_reject_depth_8_when_full(void) {
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_drop_oldest_depth_4);
+  RUN_TEST(test_drop_oldest_depth_6);
   RUN_TEST(test_drop_oldest_depth_64);
   RUN_TEST(test_reject_depth_8_when_full);
   return UNITY_END();
