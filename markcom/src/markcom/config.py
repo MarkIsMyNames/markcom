@@ -6,8 +6,27 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 
 CONFIG_PATH: Path = Path(__file__).with_name("config.json")
 
-# type statements resolve lazily, so the validators they name can come later
+
+def _check_log_level(level: str) -> str:
+    if level not in logging.getLevelNamesMapping():
+        unknown: str = f"unknown log level {level!r}"
+        raise ValueError(unknown)
+    return level
+
+
 type LogLevel = Annotated[str, AfterValidator(_check_log_level)]
+
+
+def _check_log_format(log_format: str) -> str:
+    sample: logging.LogRecord = logging.makeLogRecord({"msg": "sample"})
+    # formatting a sample too: validate=True alone passes an unknown field or stray %
+    try:
+        logging.Formatter(log_format, validate=True).format(sample)
+    except TypeError as error:
+        raise ValueError(str(error)) from error
+    return log_format
+
+
 type LogFormat = Annotated[str, AfterValidator(_check_log_format)]
 type NonEmptyText = Annotated[str, Field(min_length=1)]
 type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -26,23 +45,6 @@ class StrictModel(BaseModel):
 
 class ExternalModel(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore", frozen=True)
-
-
-def _check_log_level(level: str) -> str:
-    if level not in logging.getLevelNamesMapping():
-        unknown: str = f"unknown log level {level!r}"
-        raise ValueError(unknown)
-    return level
-
-
-def _check_log_format(log_format: str) -> str:
-    sample: logging.LogRecord = logging.makeLogRecord({"msg": "sample"})
-    # formatting a sample too: validate=True alone passes an unknown field or stray %
-    try:
-        logging.Formatter(log_format, validate=True).format(sample)
-    except TypeError as error:
-        raise ValueError(str(error)) from error
-    return log_format
 
 
 class BaseAppConfig(StrictModel):
