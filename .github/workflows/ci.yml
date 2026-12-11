@@ -137,8 +137,9 @@ jobs:
       - name: Lint the ESP-IDF sources
         run: |
           . "$IDF_PATH/export.sh"
-          idf.py -B build-clang -DIDF_TOOLCHAIN=clang -DMARKCOM_C_GIT_TAG="$MARKCOM_C_COMMIT" \
-            clang-check --exit-code \
+          # clang-check reconfigures without -D options, so the cache must hold them first
+          idf.py -B build-clang -DIDF_TOOLCHAIN=clang -DMARKCOM_C_GIT_TAG="$MARKCOM_C_COMMIT" reconfigure
+          idf.py -B build-clang clang-check --exit-code \
             --include-paths build-clang/_deps/markcom_c-src/markcom-c/src \
             --run-clang-tidy-options "-config-file=build-clang/_deps/markcom_c-src/markcom-c/.clang-tidy"
 
