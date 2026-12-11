@@ -7,6 +7,7 @@ from markcom.critical.source import check_sources
 ALLOWLISTED = (
     "void task_run(void) { CHECK(1); CHECK(1); for (;;) {} }\n"
     "void on_event(void) { CHECK(1); CHECK(1); }\n"
+    "void register_all(void) { CHECK(1); CHECK(1); register_cb(on_event); }\n"
     "void check_failed(void) {}\n"
 )
 

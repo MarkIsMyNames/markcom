@@ -59,7 +59,7 @@ Every key is required. Globs, and the paths in findings, are relative to the fol
 | `sources` | Globs for the C sources and headers |
 | `dynamic_calls` | Library calls that allocate when they create an object, such as FreeRTOS's `xTaskCreate`, banned everywhere (MISRA 21.3 already bans `malloc` and `free`) |
 | `assertion_names` | Assertion macros counted besides `CHECK`, such as FreeRTOS's `configASSERT` |
-| `allowlists` | `super_loops`, `callbacks` (functions whose address may be taken) and `assertion_exempt` as function names; `globals` as `file:name`. An entry that matches nothing is a finding |
+| `allowlists` | `super_loops`, `callbacks` (functions whose address may be taken) and `assertion_exempt` as function names; `globals` as `file:name`. An entry that excuses no finding is reported under `stale_allowlist` |
 
 ### @markcom/i18n
 
