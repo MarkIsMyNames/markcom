@@ -1,0 +1,19 @@
+# Disabled checks, one reason each:
+# clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling: wants Annex K *_s functions, which glibc and newlib lack; bounded memset/memcpy are the house rule
+# bugprone-easily-swappable-parameters: the ring and bit packer take same-typed sizes (element, capacity, bits); a typedef per argument adds noise, not safety
+# readability-identifier-length: short loop and bit-field names (i, w, r) are clearer than padded ones
+# misc-include-cleaner: wants every transitive symbol's own header, fights ESP-IDF umbrella headers
+Checks: >
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -bugprone-easily-swappable-parameters,
+  -readability-identifier-length,
+  -misc-include-cleaner
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/markcom-c/(include|src|test)/.*'

@@ -1,9 +1,11 @@
 import json
+import os
 
 import pytest
 
 from markcom.config import ConfigError
 from markcom.critical import check_project
+from markcom.critical.cli import main
 from markcom.critical.samples_test import (
     CHECK_HEADER,
     CLEAN_HEADER,
@@ -48,6 +50,8 @@ def test_empty_source_glob_raises(project):
         {**SETTINGS, "surprise": 1},
         {**SETTINGS, "max_function_lines": 80},
         {**SETTINGS, "allowlists": {**SETTINGS["allowlists"], "extra": []}},
+        {k: v for k, v in SETTINGS.items() if k != "deviations"},
+        {**SETTINGS, "deviations": [{"rule": "misra-c2012-8.7", "files": "src/*.c"}]},
     ],
 )
 def test_bad_settings_raise_config_error(project, content):
@@ -67,3 +71,49 @@ def test_settings_in_a_subfolder_reach_sources_above_it(project):
     found = check_project(project / "e2e" / "critical.json")
     assert any(finding.startswith("../src/bad.c:") for finding in found["safelint"])
     assert any(finding.startswith("../src/bad.c:") for finding in found["cppcheck"])
+
+
+def write_deviations(project, deviations):
+    settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
+    (project / "critical.json").write_text(
+        json.dumps({**settings, "deviations": deviations}), encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "rule", "check"),
+    [
+        ("int counter;\n", "misra-c2012-8.4", "cppcheck"),
+        ("int counter;\n", "global_mutation", "safelint"),
+    ],
+)
+def test_deviation_drops_its_rule_in_its_files(project, source, rule, check):
+    (project / "src" / "bad.c").write_text(source, encoding="utf-8")
+    write_deviations(project, [{"rule": rule, "files": "src/bad.c", "reason": "planted"}])
+    found = check_project(project / "critical.json").get(check, [])
+    assert not any(rule in finding for finding in found)
+
+
+def test_deviation_leaves_other_files_alone(project):
+    (project / "src" / "bad.c").write_text("int counter;\n", encoding="utf-8")
+    rule = "misra-c2012-8.4"
+    write_deviations(project, [{"rule": rule, "files": "src/other.c", "reason": "planted"}])
+    found = check_project(project / "critical.json")
+    assert any(rule in finding for finding in found["cppcheck"])
+
+
+def test_unused_deviation_is_a_finding(project):
+    write_deviations(
+        project, [{"rule": "misra-c2012-8.7", "files": "src/*.c", "reason": "library API"}]
+    )
+    assert check_project(project / "critical.json")["stale_deviation"] != []
+
+
+def test_cli_passes_a_clean_project(project):
+    assert main([str(project / "critical.json")]) == os.EX_OK
+
+
+def test_cli_fails_and_prints_findings(project, capsys):
+    (project / "src" / "bad.c").write_text("int counter;\n", encoding="utf-8")
+    assert main([str(project / "critical.json")]) == os.EX_DATAERR
+    assert "src/bad.c:" in capsys.readouterr().out

@@ -3,6 +3,7 @@ import os
 import pytest
 
 from markcom.commands import SubprocessRunner
+from markcom.critical.findings import DeviationUse
 from markcom.critical.static_analysis import PROGRAMS, check_cppcheck
 
 CLEAN = "static int twice(int x)\n{\n    return x * 2;\n}\n"
@@ -12,7 +13,7 @@ def run(tmp_path, source):
     path = tmp_path / "planted.c"
     path.write_text(source, encoding="utf-8")
     runner = SubprocessRunner(PROGRAMS, os.environ)
-    return check_cppcheck(runner, [path], tmp_path)
+    return check_cppcheck(runner, [path], tmp_path, DeviationUse([]))
 
 
 @pytest.mark.parametrize(
@@ -55,3 +56,16 @@ def test_check_cppcheck_reports_paths_relative_to_base(tmp_path):
 )
 def test_check_cppcheck_reports_its_own_findings(tmp_path, source, check):
     assert any(finding.endswith(f": {check}") for finding in run(tmp_path, source))
+
+
+def test_check_cppcheck_reads_headers_through_their_sources(tmp_path):
+    header = tmp_path / "pair.h"
+    header.write_text("struct pair {\n    int left;\n    int right;\n};\n", encoding="utf-8")
+    source = tmp_path / "pair.c"
+    source.write_text(
+        '#include "pair.h"\nint sum(const struct pair *p)\n{\n    return p->left + p->right;\n}\n',
+        encoding="utf-8",
+    )
+    runner = SubprocessRunner(PROGRAMS, os.environ)
+    found = check_cppcheck(runner, [header, source], tmp_path, DeviationUse([]))
+    assert not any("unusedStructMember" in finding for finding in found)

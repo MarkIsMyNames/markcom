@@ -11,6 +11,7 @@ SETTINGS = {
         "assertion_exempt": ["check_failed"],
         "globals": ["kept.c:kept"],
     },
+    "deviations": [],
 }
 CLEAN_SOURCE = """\
 #include <stdint.h>

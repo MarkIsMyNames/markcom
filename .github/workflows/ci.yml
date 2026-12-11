@@ -89,9 +89,62 @@ jobs:
       - name: End-to-end tests
         run: pnpm run --if-present test:e2e
 
+  c-library:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: markcom-c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - name: Install clang-tidy and gcovr
+        run: sudo apt-get update && sudo apt-get install --yes clang-tidy gcovr
+      - name: Build with coverage
+        run: |
+          cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build
+      - name: Unity tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Tests with coverage gate
+        run: gcovr --root . --filter src/ --fail-under-line 85 build
+      # check_esp.c and ring_lock_freertos.c need ESP-IDF's headers: c-library-esp-idf lints them
+      - name: Lint
+        run: clang-tidy -p build --quiet src/bitpack.c src/check_host.c src/crc16.c src/ring.c src/ring_lock_single.c test/*.c
+      - name: Format check
+        run: uvx pre-commit run clang-format --all-files
+      - name: Power of Ten and MISRA C
+        run: uv run --locked --project ../markcom --no-dev --extra critical markcom-critical critical.json
+
+  # markcom-c as a component, fetched the way a project fetches it, at the commit under test
+  c-library-esp-idf:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+    defaults:
+      run:
+        shell: bash
+        working-directory: markcom-c/test/idf
+    env:
+      # a pull request's merge commit is on no branch, so a clone can't fetch it
+      MARKCOM_C_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Espressif clang
+        run: python "$IDF_PATH/tools/idf_tools.py" install esp-clang
+      - name: Build with -Werror
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -B build -DMARKCOM_C_GIT_TAG="$MARKCOM_C_COMMIT" build
+      - name: Lint the ESP-IDF sources
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -B build-clang -DIDF_TOOLCHAIN=clang -DMARKCOM_C_GIT_TAG="$MARKCOM_C_COMMIT" \
+            clang-check --exit-code \
+            --include-paths build-clang/_deps/markcom_c-src/markcom-c/src \
+            --run-clang-tidy-options "-config-file=build-clang/_deps/markcom_c-src/markcom-c/.clang-tidy"
+
   release:
     if: github.event_name == 'push'
-    needs: [python-libraries, web-libraries]
+    needs: [python-libraries, web-libraries, c-library, c-library-esp-idf]
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write

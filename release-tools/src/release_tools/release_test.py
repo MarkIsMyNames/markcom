@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from git import Repo
 from semver import Version
 
 from release_tools.release import main
@@ -250,3 +251,65 @@ def test_missing_or_invalid_release_config_fails(clone, capsys, config):
     assert main() == os.EX_CONFIG
     assert "release.json" in capsys.readouterr().out
     assert clone.origin_tags() == tags
+
+
+CMAKE_LISTS = """if(ESP_PLATFORM)
+  return()
+endif()
+project(sample VERSION 0.1.0 LANGUAGES C)
+"""
+
+
+@pytest.fixture
+def cmake_project(tmp_path, monkeypatch):
+    origin = Repo.init(tmp_path / "origin.git", bare=True, initial_branch="main")
+    repo = Repo.init(tmp_path / "work", initial_branch="main")
+    with repo.config_writer() as config:
+        config.set_value("user", "name", "test")
+        config.set_value("user", "email", "test@example.com")
+    path = Path(repo.working_dir)
+    for folder in ("include", "src", "test"):
+        (path / folder).mkdir()
+    (path / "include" / "sample.h").write_text("int sample(void);\n", encoding="utf-8")
+    (path / "src" / "sample.c").write_text("int sample(void) { return 1; }\n", encoding="utf-8")
+    (path / "test" / "sample_test.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
+    (path / "CMakeLists.txt").write_text(CMAKE_LISTS, encoding="utf-8")
+    library = {
+        "name": "sample",
+        "kind": "cmake",
+        "path": ".",
+        "tag_prefix": "v",
+        "extra_code": ["include"],
+    }
+    (path / "release.json").write_text(json.dumps({"libraries": [library]}), encoding="utf-8")
+    repo.git.add("-A")
+    repo.git.commit("-m", "init")
+    repo.create_remote("origin", origin.working_dir)
+    repo.git.push("origin", "HEAD:main")
+    monkeypatch.chdir(path)
+    monkeypatch.setenv("RELEASE_LABELS", "")
+    assert main() == os.EX_OK
+    return repo, origin
+
+
+def _push(repo, relative, text):
+    with (Path(repo.working_dir) / relative).open("a", encoding="utf-8") as file:
+        file.write(text)
+    repo.git.commit("-a", "-m", "change")
+    repo.git.push("origin", "HEAD:main")
+
+
+@pytest.mark.parametrize("relative", ["include/sample.h", "src/sample.c"])
+def test_cmake_library_releases_from_its_project_version(cmake_project, relative):
+    repo, origin = cmake_project
+    _push(repo, relative, "\n")
+    assert main() == os.EX_OK
+    assert {tag.name for tag in origin.tags} == {"v0.1.0", "v0.1.1"}
+    assert "project(sample VERSION 0.1.1 LANGUAGES C)" in origin.git.show("main:CMakeLists.txt")
+
+
+def test_cmake_library_test_change_releases_nothing(cmake_project):
+    repo, origin = cmake_project
+    _push(repo, "test/sample_test.c", "\n")
+    assert main() == os.EX_OK
+    assert {tag.name for tag in origin.tags} == {"v0.1.0"}

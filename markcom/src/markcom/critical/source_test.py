@@ -1,5 +1,6 @@
 import pytest
 
+from markcom.critical.findings import DeviationUse
 from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_settings
 from markcom.critical.settings import load_fixed_rules
 from markcom.critical.source import check_sources
@@ -21,8 +22,13 @@ def findings(tmp_path, source, name="planted.c", settings=None, rules=None):
     path.write_text(source, encoding="utf-8")
     keep = tmp_path / "kept.c"
     keep.write_text(ALLOWLISTED + "static int kept;\n", encoding="utf-8")
+    settings = settings or make_settings()
     return check_sources(
-        [path, keep], tmp_path, settings or make_settings(), rules or load_fixed_rules()
+        [path, keep],
+        tmp_path,
+        settings,
+        rules or load_fixed_rules(),
+        DeviationUse(settings.deviations),
     )
 
 

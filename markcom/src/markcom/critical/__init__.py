@@ -3,6 +3,7 @@ from pathlib import Path
 
 from markcom.commands import SubprocessRunner
 from markcom.config import load_config
+from markcom.critical.findings import Check, DeviationUse
 from markcom.critical.settings import CriticalSettings, load_fixed_rules
 from markcom.critical.source import check_sources
 from markcom.critical.static_analysis import PROGRAMS, check_cppcheck
@@ -25,8 +26,10 @@ def check_project(settings_path: Path) -> dict[str, list[str]]:
     base = settings_path.resolve().parent
     sources = _matching(base, settings.sources)
     runner = SubprocessRunner(PROGRAMS, os.environ)
+    deviations = DeviationUse(settings.deviations)
     findings = {
-        "cppcheck": check_cppcheck(runner, sources, base),
-        **check_sources(sources, base, settings, load_fixed_rules()),
+        "cppcheck": check_cppcheck(runner, sources, base, deviations),
+        **check_sources(sources, base, settings, load_fixed_rules(), deviations),
     }
+    findings[Check.STALE_DEVIATION] = deviations.stale()
     return {check: found for check, found in findings.items() if found}

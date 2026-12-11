@@ -13,11 +13,20 @@ class Allowlists(StrictModel):
     globals: list[str]
 
 
+class Deviation(StrictModel):
+    # a cppcheck id (misra-c2012-8.7) or a SafeLint rule name (side_effects)
+    rule: str
+    # glob relative to critical.json's folder
+    files: str
+    reason: str
+
+
 class CriticalSettings(StrictModel):
     sources: list[str]
     dynamic_calls: list[str]
     assertion_names: list[str]
     allowlists: Allowlists
+    deviations: list[Deviation]
 
 
 class FixedRules(StrictModel):

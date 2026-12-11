@@ -36,6 +36,9 @@ critical = [
     "tree-sitter-c>=0.24",
 ]
 
+[project.scripts]
+markcom-critical = "markcom.critical.cli:main"
+
 [dependency-groups]
 dev = [
     "markcom[window,nicegui,critical]",

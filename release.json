@@ -12,7 +12,10 @@
       "kind": "pnpm",
       "path": "markcom-web-config",
       "tag_prefix": "markcom-web-config-v",
-      "extra_code": ["tsconfig.json", "prettier.json"]
+      "extra_code": [
+        "tsconfig.json",
+        "prettier.json"
+      ]
     },
     {
       "name": "markcom-i18n",
@@ -27,6 +30,15 @@
       "path": "release-tools",
       "tag_prefix": "release-tools-v",
       "extra_code": []
+    },
+    {
+      "name": "markcom-c",
+      "kind": "cmake",
+      "path": "markcom-c",
+      "tag_prefix": "markcom-c-v",
+      "extra_code": [
+        "include"
+      ]
     }
   ]
 }

@@ -1,0 +1,49 @@
+{
+  "sources": [
+    "include/*.h",
+    "src/bitpack.c",
+    "src/check_host.c",
+    "src/crc16.c",
+    "src/ring.c",
+    "src/ring_lock_single.c"
+  ],
+  "dynamic_calls": [],
+  "assertion_names": [],
+  "allowlists": {
+    "super_loops": [],
+    "callbacks": [],
+    "assertion_exempt": [
+      "check_failed"
+    ],
+    "globals": [
+      "ring_lock_single.c:ring_lock_depth"
+    ]
+  },
+  "deviations": [
+    {
+      "rule": "misra-c2012-8.7",
+      "files": "src/*.c",
+      "reason": "a library's public functions are called from the projects that use it, never from a second markcom-c file"
+    },
+    {
+      "rule": "misra-c2012-21.6",
+      "files": "src/check_host.c",
+      "reason": "the host build's last word before abort: it must print to stderr and stop; targets use their own check_failed"
+    },
+    {
+      "rule": "misra-c2012-21.8",
+      "files": "src/check_host.c",
+      "reason": "the host build's last word before abort: it must print to stderr and stop; targets use their own check_failed"
+    },
+    {
+      "rule": "side_effects",
+      "files": "src/check_host.c",
+      "reason": "the host build's last word before abort: it must print to stderr and stop; targets use their own check_failed"
+    },
+    {
+      "rule": "side_effects_hidden",
+      "files": "src/check_host.c",
+      "reason": "the host build's last word before abort: it must print to stderr and stop; targets use their own check_failed"
+    }
+  ]
+}

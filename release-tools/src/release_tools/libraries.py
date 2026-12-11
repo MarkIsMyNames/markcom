@@ -1,4 +1,5 @@
 import json
+import re
 import tomllib
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
@@ -23,6 +24,13 @@ CODE_FOLDER: str = "src"
 PYPROJECT: str = "pyproject.toml"
 UV_LOCK: str = "uv.lock"
 PACKAGE_JSON: str = "package.json"
+CMAKE_LISTS: str = "CMakeLists.txt"
+CMAKE_PREFIX: str = "prefix"
+CMAKE_VERSION: str = "version"
+# project(<name> VERSION X.Y.Z ...)
+CMAKE_PROJECT_VERSION: re.Pattern[str] = re.compile(
+    rf"(?P<{CMAKE_PREFIX}>project\(\s*\S+\s+VERSION\s+)(?P<{CMAKE_VERSION}>[^\s)]+)"
+)
 VERSION_KEY: str = "version"
 NAME_KEY: str = "name"
 PROJECT_TABLE: str = "project"
@@ -137,9 +145,36 @@ class PnpmLibrary(Library):
         manifest_path.write_text(f"{text}\n", encoding=ENCODING)
 
 
+class CMakeLibrary(Library):
+    manifest: ClassVar[str] = CMAKE_LISTS
+    # C tests sit in test/, outside the code folders
+    tests: ClassVar[tuple[str, ...]] = ()
+
+    @override
+    @staticmethod
+    def _version(manifest: str) -> str:
+        found = CMAKE_PROJECT_VERSION.search(manifest)
+        if found is None:
+            missing: str = "CMakeLists.txt has no project(<name> VERSION X.Y.Z)"
+            raise ValueError(missing)
+        return found[CMAKE_VERSION]
+
+    @override
+    def write_version(self, root: Path, version: Version) -> None:
+        manifest_path: Path = root / self._folder / self.manifest
+        manifest: str = manifest_path.read_text(encoding=ENCODING)
+        manifest_path.write_text(
+            CMAKE_PROJECT_VERSION.sub(
+                lambda found: f"{found[CMAKE_PREFIX]}{version}", manifest, count=1
+            ),
+            encoding=ENCODING,
+        )
+
+
 KINDS: dict[LibraryKind, type[Library]] = {
     LibraryKind.UV: PythonLibrary,
     LibraryKind.PNPM: PnpmLibrary,
+    LibraryKind.CMAKE: CMakeLibrary,
 }
 
 

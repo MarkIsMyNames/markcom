@@ -74,5 +74,10 @@ playwright-report/
 playwright/.cache/
 
 # ===== Project-specific temp and generated files =====
-# None: builds, coverage and Playwright output are covered by the sections above.
+# ESP-IDF's generated config and lint report for markcom-c's test project; builds are covered above
+markcom-c/test/idf/sdkconfig
+markcom-c/test/idf/sdkconfig.old
+markcom-c/test/idf/dependencies.lock
+markcom-c/test/idf/warnings.txt
+build-clang/
 docs

@@ -26,6 +26,7 @@ class ToolConfig(BaseAppConfig):
 class LibraryKind(StrEnum):
     UV = "uv"
     PNPM = "pnpm"
+    CMAKE = "cmake"
 
 
 class LibraryConfig(StrictModel):
