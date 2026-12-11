@@ -9,6 +9,7 @@ from markcom.critical.samples_test import (
     CLEAN_HEADER,
     CLEAN_SOURCE,
     SETTINGS,
+    write_compile_commands,
 )
 
 
@@ -20,6 +21,7 @@ def project(tmp_path):
     (tmp_path / "src" / "safe_assert.h").write_text(CHECK_HEADER, encoding="utf-8")
     settings = {**SETTINGS, "allowlists": {k: [] for k in SETTINGS["allowlists"]}}
     (tmp_path / "critical.json").write_text(json.dumps(settings), encoding="utf-8")
+    write_compile_commands(tmp_path, [tmp_path / "src" / "twice.c", tmp_path / "src" / "bad.c"])
     return tmp_path
 
 
@@ -63,7 +65,14 @@ def test_settings_in_a_subfolder_reach_sources_above_it(project):
     settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
     sources = [f"../{pattern}" for pattern in settings["sources"]]
     (project / "e2e" / "critical.json").write_text(
-        json.dumps({**settings, "sources": sources}), encoding="utf-8"
+        json.dumps(
+            {
+                **settings,
+                "sources": sources,
+                "compile_commands": "../compile_commands.json",
+            }
+        ),
+        encoding="utf-8",
     )
     (project / "src" / "bad.c").write_text("int counter;\n", encoding="utf-8")
     found = check_project(project / "e2e" / "critical.json")

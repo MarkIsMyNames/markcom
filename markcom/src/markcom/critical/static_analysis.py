@@ -29,23 +29,34 @@ class CppcheckFailedError(RuntimeError): ...
 
 
 def check_cppcheck(
-    runner: CommandRunner, sources: Sequence[Path], base: Path, deviations: DeviationUse
+    runner: CommandRunner,
+    sources: Sequence[Path],
+    base: Path,
+    compile_commands: Path,
+    deviations: DeviationUse,
 ) -> list[str]:
-    includes = [f"-I{folder}" for folder in sorted({source.parent for source in sources})]
+    if not compile_commands.is_file():
+        missing: str = f"{compile_commands} not found: build the project first"
+        raise FileNotFoundError(missing)
     command = [CPPCHECK]
     command.extend(CPPCHECK_ARGS)
-    command.extend(includes)
+    command.append(f"--project={compile_commands}")
     # headers reach cppcheck through their sources; alone, every struct member looks unused
-    command.extend(str(source) for source in sources if source.suffix != HEADER_SUFFIX)
+    command.extend(
+        f"--file-filter={source}" for source in sources if source.suffix != HEADER_SUFFIX
+    )
 
     result = runner.run(command)
     if result.returncode != os.EX_OK:
         failed: str = f"cppcheck exited with {result.returncode}"
         raise CppcheckFailedError(failed)
     findings = [line.split(SEPARATOR, maxsplit=FIELDS) for line in result.stderr.splitlines()]
+    # findings in other headers (a framework's, the C library's) belong to someone else
+    checked = set(sources)
     paths = [
-        (Path(file).relative_to(base, walk_up=True).as_posix(), line, rule.strip())
+        (Path(file).resolve().relative_to(base, walk_up=True).as_posix(), line, rule.strip())
         for file, line, rule in findings
+        if Path(file).resolve() in checked
     ]
     return [
         f"{path}{SEPARATOR}{line}{SEPARATOR} {rule}"

@@ -23,6 +23,8 @@ class Deviation(StrictModel):
 
 class CriticalSettings(StrictModel):
     sources: list[str]
+    # relative to critical.json; cppcheck takes each source's include paths and defines from it
+    compile_commands: str
     dynamic_calls: list[str]
     assertion_names: list[str]
     allowlists: Allowlists

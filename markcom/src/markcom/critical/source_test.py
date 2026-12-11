@@ -261,3 +261,33 @@ def test_allowlists_filter_safelint_findings(tmp_path):
 def test_inline_suppressions_still_count(tmp_path):
     source = "int counter; // nosafe: SAFE302\n"
     assert "global_mutation" in safelint_rules(findings(tmp_path, source))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "int f(int x, int y) { CHECK(x > 0); CHECK(x < 9); return x + y; }",
+        "int f(const char *p) { CHECK(1); CHECK(1); return *p; }",
+        "int f(int buf[]) { CHECK(1); CHECK(1); return buf[0]; }",
+        "int *f(int *p) { CHECK(1); CHECK(1); return p; }",
+    ],
+)
+def test_parameter_checks_detects_planted(tmp_path, source):
+    assert findings(tmp_path, source)["parameter_checks"] != []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "int f(int x, int y) { CHECK(x > 0); CHECK(y < 9); return x + y; }",
+        "int f(const char *p) { CHECK(p != 0); configASSERT(*p); return *p; }",
+        "int f(void) { CHECK(1); CHECK(1); return 0; }",
+    ],
+)
+def test_parameter_checks_passes_checked_parameters(tmp_path, source):
+    assert findings(tmp_path, source)["parameter_checks"] == []
+
+
+def test_parameter_checks_skips_assertion_exempt(tmp_path):
+    source = "void check_failed(int line) { }"
+    assert findings(tmp_path, source, name="kept2.c")["parameter_checks"] == []

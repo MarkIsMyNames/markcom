@@ -28,7 +28,9 @@ def check_project(settings_path: Path) -> dict[str, list[str]]:
     runner = SubprocessRunner(PROGRAMS, os.environ)
     deviations = DeviationUse(settings.deviations)
     findings = {
-        "cppcheck": check_cppcheck(runner, sources, base, deviations),
+        "cppcheck": check_cppcheck(
+            runner, sources, base, base / settings.compile_commands, deviations
+        ),
         **check_sources(sources, base, settings, load_fixed_rules(), deviations),
     }
     findings[Check.STALE_DEVIATION] = deviations.stale()

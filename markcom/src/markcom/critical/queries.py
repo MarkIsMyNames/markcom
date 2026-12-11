@@ -17,6 +17,17 @@ FUNCTIONS: Final = Query(
          (pointer_declarator declarator: (function_declarator declarator: (identifier) @name))
        ]) @found""",
 )
+# each named parameter of a function definition
+PARAMETERS: Final = Query(
+    C_LANGUAGE,
+    """(function_definition declarator: [
+         (function_declarator
+           parameters: (parameter_list (parameter_declaration declarator: (_) @found)))
+         (pointer_declarator declarator: (function_declarator
+           parameters: (parameter_list (parameter_declaration declarator: (_) @found))))
+       ])""",
+)
+IDENTIFIERS: Final = Query(C_LANGUAGE, "(identifier) @found")
 CALLS: Final = Query(C_LANGUAGE, "(call_expression function: (identifier) @name) @found")
 LOOPS: Final = Query(C_LANGUAGE, "(for_statement) @for [(while_statement) (do_statement)] @found")
 FOREVER: Final = Query(C_LANGUAGE, "(for_statement !initializer !condition !update) @found")
