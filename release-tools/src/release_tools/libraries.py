@@ -155,7 +155,7 @@ class CMakeLibrary(Library):
     def _version(manifest: str) -> str:
         found = CMAKE_PROJECT_VERSION.search(manifest)
         if found is None:
-            missing: str = "CMakeLists.txt has no project(<name> VERSION X.Y.Z)"
+            missing: str = f"{CMAKE_LISTS} has no project(<name> VERSION X.Y.Z)"
             raise ValueError(missing)
         return found[CMAKE_VERSION]
 
