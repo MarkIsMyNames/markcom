@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
-project(markcom_c VERSION 0.1.0 LANGUAGES C)
+# the release tool bumps VERSION
+file(STRINGS VERSION markcom_c_version LIMIT_COUNT 1)
+project(markcom_c VERSION ${markcom_c_version} LANGUAGES C)
 
 # markcom-c's own sources only, so projects keep their own flags
 set(MARKCOM_C_STRICT_FLAGS -Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result)

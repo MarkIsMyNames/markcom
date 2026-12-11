@@ -37,7 +37,8 @@
       "path": "markcom-c",
       "tag_prefix": "markcom-c-v",
       "extra_code": [
-        "include"
+        "include",
+        "CMakeLists.txt"
       ]
     }
   ]

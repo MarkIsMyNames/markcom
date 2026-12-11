@@ -74,7 +74,7 @@ A static C11 library of modules for embedded projects written to the Power of Te
 | `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer: `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
 | `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (65535); `CHECK` any tighter limit before calling |
 
-Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:
+Its version lives in `markcom-c/VERSION`, which the release tool bumps and `CMakeLists.txt` reads. Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:
 
 ```cmake
 include(FetchContent)

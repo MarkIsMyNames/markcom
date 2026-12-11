@@ -253,10 +253,8 @@ def test_missing_or_invalid_release_config_fails(clone, capsys, config):
     assert clone.origin_tags() == tags
 
 
-CMAKE_LISTS = """if(ESP_PLATFORM)
-  return()
-endif()
-project(sample VERSION 0.1.0 LANGUAGES C)
+CMAKE_LISTS = """file(STRINGS VERSION version LIMIT_COUNT 1)
+project(sample VERSION ${version} LANGUAGES C)
 """
 
 
@@ -274,12 +272,13 @@ def cmake_project(tmp_path, monkeypatch):
     (path / "src" / "sample.c").write_text("int sample(void) { return 1; }\n", encoding="utf-8")
     (path / "test" / "sample_test.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
     (path / "CMakeLists.txt").write_text(CMAKE_LISTS, encoding="utf-8")
+    (path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
     library = {
         "name": "sample",
         "kind": "cmake",
         "path": ".",
         "tag_prefix": "v",
-        "extra_code": ["include"],
+        "extra_code": ["include", "CMakeLists.txt"],
     }
     (path / "release.json").write_text(json.dumps({"libraries": [library]}), encoding="utf-8")
     repo.git.add("-A")
@@ -299,13 +298,13 @@ def _push(repo, relative, text):
     repo.git.push("origin", "HEAD:main")
 
 
-@pytest.mark.parametrize("relative", ["include/sample.h", "src/sample.c"])
+@pytest.mark.parametrize("relative", ["include/sample.h", "src/sample.c", "CMakeLists.txt"])
 def test_cmake_library_releases_from_its_project_version(cmake_project, relative):
     repo, origin = cmake_project
     _push(repo, relative, "\n")
     assert main() == os.EX_OK
     assert {tag.name for tag in origin.tags} == {"v0.1.0", "v0.1.1"}
-    assert "project(sample VERSION 0.1.1 LANGUAGES C)" in origin.git.show("main:CMakeLists.txt")
+    assert origin.git.show("main:VERSION") == "0.1.1"
 
 
 def test_cmake_library_test_change_releases_nothing(cmake_project):
