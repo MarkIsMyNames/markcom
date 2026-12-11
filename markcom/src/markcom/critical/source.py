@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Final
 
@@ -9,14 +10,62 @@ from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
 from markcom.critical.settings import CriticalSettings, FixedRules
 
+
+class NodeType(StrEnum):
+    BINARY_EXPRESSION = "binary_expression"
+    CALL_EXPRESSION = "call_expression"
+    FOR_STATEMENT = "for_statement"
+    FUNCTION_DECLARATOR = "function_declarator"
+    ABSTRACT_FUNCTION_DECLARATOR = "abstract_function_declarator"
+    IDENTIFIER = "identifier"
+    INIT_DECLARATOR = "init_declarator"
+    NUMBER_LITERAL = "number_literal"
+    POINTER_DECLARATOR = "pointer_declarator"
+    PREPROC_DEF = "preproc_def"
+    PREPROC_FUNCTION_DEF = "preproc_function_def"
+    STORAGE_CLASS_SPECIFIER = "storage_class_specifier"
+    TYPE_QUALIFIER = "type_qualifier"
+
+
+class Field(StrEnum):
+    CONDITION = "condition"
+    DECLARATOR = "declarator"
+    FUNCTION = "function"
+    NAME = "name"
+    OPERATOR = "operator"
+    VALUE = "value"
+
+
+class Capture(StrEnum):
+    BOUND = "bound"
+    CALL = "call"
+    FOUND = "found"
+    FUNCTION = "function"
+    GUARD = "guard"
+    NAME = "name"
+
+
+class Check(StrEnum):
+    LOOP_BOUNDS = "loop_bounds"
+    FUNCTION_LENGTH = "function_length"
+    DYNAMIC_CALLS = "dynamic_calls"
+    BANNED_CALLS = "banned_calls"
+    ASSERTIONS = "assertions"
+    GLOBALS = "globals"
+    PREPROCESSOR = "preprocessor"
+    POINTERS = "pointers"
+    PARSE = "parse"
+    STALE_ALLOWLIST = "stale_allowlist"
+
+
 C_LANGUAGE: Final = Language(tree_sitter_c.language())
 UPPERCASE_RE: Final = re.compile(r"^[A-Z][A-Z0-9_]*$")
-GUARD_RE: Final = re.compile(r"^[A-Z][A-Z0-9_]*_H$")
 CONSTANT_VALUE_RE: Final = re.compile(r"^\(?-?[\w.]+\)?$")
 BOUND_OPERATORS: Final = frozenset({"<", "<="})
-IFNDEF: Final = "#ifndef"
 CONST: Final = "const"
 EXTERN: Final = "extern"
+AND: Final = "&&"
+STATEMENT_SUFFIX: Final = "_statement"
 FUNCTIONS: Final = Query(
     C_LANGUAGE,
     """(function_definition declarator: [
@@ -25,7 +74,7 @@ FUNCTIONS: Final = Query(
        ]) @function""",
 )
 CALLS: Final = Query(C_LANGUAGE, "(call_expression function: (identifier) @name) @call")
-LOOPS: Final = Query(C_LANGUAGE, "[(for_statement) (while_statement) (do_statement)] @loop")
+LOOPS: Final = Query(C_LANGUAGE, "[(for_statement) (while_statement) (do_statement)] @found")
 BOUNDS: Final = Query(
     C_LANGUAGE,
     """(binary_expression operator: ["<" "<="] right: [
@@ -55,7 +104,16 @@ FUNCTION_POINTERS: Final = Query(
     """[(function_declarator declarator: (parenthesized_declarator))
         (abstract_function_declarator declarator: (abstract_parenthesized_declarator))] @found""",
 )
+FOREVER: Final = Query(C_LANGUAGE, "(for_statement !initializer !condition !update) @found")
 IDENTIFIERS: Final = Query(C_LANGUAGE, "(identifier) @found")
+# the file's first directives, ignoring comments: #ifndef X_H then #define X_H
+GUARD: Final = Query(
+    C_LANGUAGE,
+    """(translation_unit . (comment)* . (preproc_ifdef "#ifndef" name: (identifier) @name
+         . (comment)* . (preproc_def name: (identifier) @defined !value) @guard) @guard
+       (#eq? @name @defined)
+       (#match? @name "^[A-Z][A-Z0-9_]*_H$"))""",
+)
 PARSE_ERRORS: Final = Query(C_LANGUAGE, "[(ERROR) (MISSING)] @found")
 
 
@@ -70,7 +128,7 @@ def _text(node: Node | None) -> str:
     return "" if node is None or node.text is None else node.text.decode()
 
 
-def _found(query: Query, node: Node, capture: str = "found") -> list[Node]:
+def _found(query: Query, node: Node, capture: Capture = Capture.FOUND) -> list[Node]:
     return QueryCursor(query).captures(node).get(capture, [])
 
 
@@ -80,20 +138,24 @@ def _line(source: SourceFile, node: Node) -> str:
 
 def _functions(node: Node) -> Iterator[tuple[Node, str]]:
     for _, captures in QueryCursor(FUNCTIONS).matches(node):
-        yield captures["function"][0], _text(captures["name"][0])
+        (function,) = captures[Capture.FUNCTION]
+        (name,) = captures[Capture.NAME]
+        yield function, _text(name)
 
 
 def _calls(node: Node) -> Iterator[tuple[Node, str]]:
     for _, captures in QueryCursor(CALLS).matches(node):
-        yield captures["call"][0], _text(captures["name"][0])
+        (call,) = captures[Capture.CALL]
+        (name,) = captures[Capture.NAME]
+        yield call, _text(name)
 
 
 def _is_bounded_for(loop: Node) -> bool:
-    condition = loop.child_by_field_name("condition")
+    condition = loop.child_by_field_name(Field.CONDITION)
     # a bound is any `<`/`<=` clause of the condition joined only by `&&`
     return condition is not None and any(
-        bound.type == "number_literal" or UPPERCASE_RE.match(_text(bound)) is not None
-        for bound in _found(BOUNDS, condition, "bound")
+        bound.type == NodeType.NUMBER_LITERAL or UPPERCASE_RE.match(_text(bound)) is not None
+        for bound in _found(BOUNDS, condition, Capture.BOUND)
         if _joined_by_and(bound, condition)
     )
 
@@ -101,23 +163,28 @@ def _is_bounded_for(loop: Node) -> bool:
 def _joined_by_and(node: Node, condition: Node) -> bool:
     current = node.parent
     while current is not None and current != condition:
-        operator = current.child_by_field_name("operator")
-        if current.type == "binary_expression" and _text(operator) not in {"&&", *BOUND_OPERATORS}:
+        operator = current.child_by_field_name(Field.OPERATOR)
+        if current.type == NodeType.BINARY_EXPRESSION and _text(operator) not in {
+            AND,
+            *BOUND_OPERATORS,
+        }:
             return False
         current = current.parent
     return True
 
 
-def _is_forever(loop: Node) -> bool:
-    return loop.type == "for_statement" and not any(
-        loop.child_by_field_name(field) for field in ("initializer", "condition", "update")
-    )
+def _loop_kind(loop: Node) -> str:
+    return loop.type.removesuffix(STATEMENT_SUFFIX)
+
+
+def _forever_loops(node: Node) -> set[int]:
+    return {loop.id for loop in _found(FOREVER, node)}
 
 
 def _declared_name(node: Node) -> str:
     current: Node | None = node
-    while current is not None and current.type != "identifier":
-        current = current.child_by_field_name("declarator")
+    while current is not None and current.type != NodeType.IDENTIFIER:
+        current = current.child_by_field_name(Field.DECLARATOR)
     return _text(current)
 
 
@@ -125,52 +192,44 @@ def _is_mutable(declaration: Node, declarator: Node) -> bool:
     words = {
         _text(child)
         for child in declaration.children
-        if child.type in {"storage_class_specifier", "type_qualifier"}
+        if child.type in {NodeType.STORAGE_CLASS_SPECIFIER, NodeType.TYPE_QUALIFIER}
     }
     target = (
-        declarator.child_by_field_name("declarator")
-        if declarator.type == "init_declarator"
+        declarator.child_by_field_name(Field.DECLARATOR)
+        if declarator.type == NodeType.INIT_DECLARATOR
         else declarator
     )
-    if EXTERN in words or target is None or target.type == "function_declarator":
+    if EXTERN in words or target is None or target.type == NodeType.FUNCTION_DECLARATOR:
         return False
-    if target.type == "pointer_declarator":
+    if target.type == NodeType.POINTER_DECLARATOR:
         return not any(
-            _text(child) == CONST for child in target.children if child.type == "type_qualifier"
+            _text(child) == CONST
+            for child in target.children
+            if child.type == NodeType.TYPE_QUALIFIER
         )
     return CONST not in words
 
 
 def _mutable_globals(source: SourceFile) -> Iterator[tuple[Node, str]]:
     for declaration in _found(GLOBALS, source.root):
-        for declarator in declaration.children_by_field_name("declarator"):
+        for declarator in declaration.children_by_field_name(Field.DECLARATOR):
             if _is_mutable(declaration, declarator):
                 yield declarator, _declared_name(declarator)
 
 
 def _guard(source: SourceFile) -> set[int]:
-    first = next((n for n in source.root.named_children if n.type != "comment"), None)
-    if first is None or first.type != "preproc_ifdef" or _text(first.children[0]) != IFNDEF:
-        return set()
-    name = _text(first.child_by_field_name("name"))
-    definer = next((n for n in first.named_children[1:] if n.type != "comment"), None)
-    if (
-        not GUARD_RE.match(name)
-        or definer is None
-        or definer.type != "preproc_def"
-        or _text(definer.child_by_field_name("name")) != name
-        or definer.child_by_field_name("value") is not None
-    ):
-        return set()
-    return {first.id, definer.id}
+    return {node.id for node in _found(GUARD, source.root, Capture.GUARD)}
 
 
 def _takes_address(node: Node) -> bool:
     parent = node.parent
     return not (
         parent is None
-        or parent.type in {"function_declarator", "abstract_function_declarator"}
-        or (parent.type == "call_expression" and parent.child_by_field_name("function") == node)
+        or parent.type in {NodeType.FUNCTION_DECLARATOR, NodeType.ABSTRACT_FUNCTION_DECLARATOR}
+        or (
+            parent.type == NodeType.CALL_EXPRESSION
+            and parent.child_by_field_name(Field.FUNCTION) == node
+        )
     )
 
 
@@ -209,12 +268,12 @@ class SourceChecker:
     def loop_bounds(self) -> list[str]:
         super_loops = set(self.settings.allowlists.super_loops)
         return [
-            f"{_line(source, loop)}: {name} has an unbounded {loop.type.removesuffix('_statement')}"
+            f"{_line(source, loop)}: {name} has an unbounded {_loop_kind(loop)}"
             for source in self.files
             for function, name in _functions(source.root)
-            for loop in _found(LOOPS, function, "loop")
-            if not (loop.type == "for_statement" and _is_bounded_for(loop))
-            and not (_is_forever(loop) and name in super_loops)
+            for loop in _found(LOOPS, function)
+            if not (loop.type == NodeType.FOR_STATEMENT and _is_bounded_for(loop))
+            and not (loop.id in _forever_loops(function) and name in super_loops)
         ]
 
     def _calls_to(self, names: Sequence[str]) -> list[str]:
@@ -262,15 +321,15 @@ class SourceChecker:
         ]
 
     def _directive_allowed(self, source: SourceFile, node: Node) -> bool:
-        if node.type == "preproc_def":
-            value = node.child_by_field_name("value")
+        if node.type == NodeType.PREPROC_DEF:
+            value = node.child_by_field_name(Field.VALUE)
             return (
-                UPPERCASE_RE.match(_text(node.child_by_field_name("name"))) is not None
+                UPPERCASE_RE.match(_text(node.child_by_field_name(Field.NAME))) is not None
                 and value is not None
                 and CONSTANT_VALUE_RE.match(_text(value).strip()) is not None
             )
         return (
-            node.type == "preproc_function_def"
+            node.type == NodeType.PREPROC_FUNCTION_DEF
             and source.name == self.rules.assertion_header
             and " ".join(_text(node).split()) == " ".join(self.rules.assertion_define.split())
         )
@@ -278,7 +337,7 @@ class SourceChecker:
     def preprocessor(self) -> list[str]:
         guards = {source.path: _guard(source) for source in self.files}
         return [
-            f"{_line(source, node)}: {_text(node).splitlines()[0].strip()}"
+            f"{_line(source, node)}: {node.type} not allowed"
             for source, node in self._each(DIRECTIVES)
             if node.id not in guards[source.path] and not self._directive_allowed(source, node)
         ]
@@ -331,14 +390,14 @@ def check_sources(
 ) -> dict[str, list[str]]:
     checker = SourceChecker.parse(paths, base, settings, rules)
     return {
-        "loop_bounds": checker.loop_bounds(),
-        "function_length": checker.function_length(),
-        "dynamic_calls": checker.dynamic_calls(),
-        "banned_calls": checker.banned_calls(),
-        "assertions": checker.assertions(),
-        "globals": checker.globals(),
-        "preprocessor": checker.preprocessor(),
-        "pointers": checker.pointers(),
-        "parse": checker.parse_errors(),
-        "stale_allowlist": checker.stale_allowlist(),
+        Check.LOOP_BOUNDS: checker.loop_bounds(),
+        Check.FUNCTION_LENGTH: checker.function_length(),
+        Check.DYNAMIC_CALLS: checker.dynamic_calls(),
+        Check.BANNED_CALLS: checker.banned_calls(),
+        Check.ASSERTIONS: checker.assertions(),
+        Check.GLOBALS: checker.globals(),
+        Check.PREPROCESSOR: checker.preprocessor(),
+        Check.POINTERS: checker.pointers(),
+        Check.PARSE: checker.parse_errors(),
+        Check.STALE_ALLOWLIST: checker.stale_allowlist(),
     }

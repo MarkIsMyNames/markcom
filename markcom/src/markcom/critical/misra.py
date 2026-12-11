@@ -1,3 +1,4 @@
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -65,7 +66,7 @@ def check_misra(runner: CommandRunner, sources: Sequence[Path], base: Path) -> l
     command.extend(str(source) for source in sources)
 
     result = runner.run(command)
-    if result.returncode != 0:
+    if result.returncode != os.EX_OK:
         failed: str = f"cppcheck exited with {result.returncode}"
         raise CppcheckFailedError(failed)
     results = [
@@ -80,5 +81,5 @@ def check_misra(runner: CommandRunner, sources: Sequence[Path], base: Path) -> l
         f":{location.region.start_line}: {found.rule_id}"
         for found in results
         if found.rule_id.startswith(MISRA_PREFIX)
-        for location in (found.locations[0].physical_location,)
+        for location in (place.physical_location for place in found.locations)
     ]
