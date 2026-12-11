@@ -1,5 +1,6 @@
 #include "ring.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "unity.h"

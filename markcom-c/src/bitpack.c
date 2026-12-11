@@ -1,5 +1,6 @@
 #include "bitpack.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "check.h"

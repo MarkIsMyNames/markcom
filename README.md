@@ -64,29 +64,29 @@ Every key is required. Globs, and the paths in findings, are relative to the fol
 
 ### markcom-c
 
-C11 modules for embedded projects written to the Power of Ten rules, with their Unity tests. Nothing in them is tied to one project: each project supplies its fail-safe, its lock and its limits. Every module passes `-Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result` (applied to markcom-c's own sources only), clang-tidy and `markcom.critical`.
+A static C11 library of modules for embedded projects written to the Power of Ten rules, with their Unity tests. Nothing in it is tied to one project or platform: each project supplies its fail-safe, and can supply its own lock and failure report. Every module passes `-Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result` (markcom-c's own sources only), clang-tidy and `markcom.critical`.
 
 | Header | What it does |
 |---|---|
-| `check.h` | `CHECK(cond)`: on failure `check_failed` calls the project's `void check_fail_safe(void)` (close a valve, stop a motor), prints the file and line, and aborts. markcom-c ships no `check_fail_safe`, so a project that forgets its safe state fails to link. ESP-IDF builds print with `esp_rom_printf` (no locks or heap, safe in a critical section), others with `fprintf` |
+| `check.h` | `CHECK(cond)`: on failure `check_failed` calls the project's `void check_fail_safe(void)` (close a valve, stop a motor), prints the file and line to stderr, and aborts. markcom-c ships no `check_fail_safe`, so a project that forgets its safe state fails to link. `MARKCOM_C_CHECK=none` leaves `check_failed` to the project, for a target without stdio or one that must print from a critical section (ESP-IDF's `esp_rom_printf`) |
 | `ring.h` | Fixed-capacity ring over caller storage (`uint8_t storage[cap * sizeof(T)]`, capacity a power of two): `ring_init`, `ring_push_drop_oldest`, `ring_push_reject`, `ring_pop` |
-| `ring_lock.h` | The one short lock around every push and pop. ESP-IDF builds use a FreeRTOS spinlock; plain CMake builds take `MARKCOM_C_RING_LOCK=single` (default: a never-nested check for single-threaded code) or `none` (the project defines `ring_lock` and `ring_unlock`) |
+| `ring_lock.h` | The one short lock around every push and pop. `MARKCOM_C_RING_LOCK=single` (default) is a never-nested check for single-threaded code; `none` leaves `ring_lock` and `ring_unlock` to the project (a FreeRTOS spinlock, a mutex, a test fake) |
 | `bitpack.h` | Bit fields of 1 to 32 bits over a caller buffer: `bit_writer_init`, `bit_write`, `bit_reader_init`, `bit_read` |
 | `crc16.h` | `crc16_ccitt_false(data, len)`, up to `CRC16_MAX_BYTES` (65535); `CHECK` any tighter limit before calling |
 
-Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag). An ESP-IDF project, before `project()`:
+Fetch it with CMake, pinned to a release tag (the shared Renovate preset bumps the tag), and link `markcom_c`:
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(markcom_c
   GIT_REPOSITORY https://github.com/MarkIsMyNames/markcom.git
   GIT_TAG markcom-c-v0.1.0
-  SOURCE_SUBDIR no-build)
+  SOURCE_SUBDIR markcom-c)
 FetchContent_MakeAvailable(markcom_c)
-list(APPEND EXTRA_COMPONENT_DIRS ${markcom_c_SOURCE_DIR}/markcom-c)
+target_link_libraries(app PRIVATE markcom_c)
 ```
 
-Components then `REQUIRES markcom-c`. A plain CMake build fetches it with `SOURCE_SUBDIR markcom-c` and links the static library `markcom_c`.
+In an ESP-IDF component, link it to `${COMPONENT_LIB}` instead; IDF's toolchain builds it like any other CMake library.
 
 ### @markcom/i18n
 
@@ -139,5 +139,5 @@ Run the `uv` commands in `markcom/` and `release-tools/`, the `pnpm` commands in
 | `cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` | Builds markcom-c and its Unity tests with coverage |
 | `ctest --test-dir build --output-on-failure` | Unity tests |
 | `gcovr --root . --filter src/ --fail-under-line 85 build` | Coverage gate (gcovr) |
-| `clang-tidy -p build --quiet src/bitpack.c src/check_host.c src/crc16.c src/ring.c src/ring_lock_single.c test/*.c` | Lint (clang-tidy); CI lints the two ESP-IDF sources with `idf.py clang-check` in `test/idf` |
+| `clang-tidy -p build --quiet src/*.c test/*.c` | Lint (clang-tidy) |
 | `uv run --project ../markcom markcom-critical critical.json` | Power of Ten and MISRA C (`markcom.critical`) |

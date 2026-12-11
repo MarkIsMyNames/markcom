@@ -1,5 +1,6 @@
 #include "ring.h"
 
+#include <stdint.h>
 #include <string.h>
 
 #include "check.h"
