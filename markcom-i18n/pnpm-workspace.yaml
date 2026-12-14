@@ -8,5 +8,5 @@ minimumReleaseAgeExclude:
 
 overrides:
   minimatch: ^11.0.10
-  glob: ^15.0.0
+  glob: ^15.0.2
   cross-spawn: ^8.0.0
