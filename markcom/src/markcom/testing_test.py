@@ -1,5 +1,6 @@
 import os
 import subprocess
+from datetime import timedelta
 
 import pytest
 
@@ -49,3 +50,9 @@ def test_guard_refuses_real_commands():
 @pytest.mark.usefixtures("isolate_from_the_machine")
 def test_guard_gives_each_test_its_own_home(tmp_path):
     assert os.environ["HOME"] == str(tmp_path)
+
+
+def test_background_run_not_faked():
+    runner = FakeCommands({}).runner_for(frozenset({TOOL}))
+    with pytest.raises(NotImplementedError):
+        runner.run_in_background([TOOL, "serve"], timedelta(seconds=1))

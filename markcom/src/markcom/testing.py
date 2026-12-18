@@ -1,4 +1,3 @@
-import contextlib
 import subprocess
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -65,17 +64,22 @@ class FakeRunner(CommandRunner):
 
     @override
     def run(self, args: Sequence[str], stdin_text: str | None = None) -> CommandResult:
-        # The same refusal as SubprocessRunner's.
-        if args[0] not in self._programs:
-            not_allowed: str = f"{args[0]} is not one of the programs this runner may start"
-            raise PermissionError(not_allowed)
+        self._check_allowed(args)
         return self._commands.answer(args, stdin_text)
 
+    # CommandRunner requires it, but no fake script covers a process left running.
     @override
     def run_in_background(
         self, args: Sequence[str], stop_timeout: timedelta
     ) -> AbstractContextManager[None]:
-        return contextlib.nullcontext()
+        message: str = f"FakeRunner can't run {args[0]} in the background for {stop_timeout}"
+        raise NotImplementedError(message)
+
+    # The same refusal as SubprocessRunner's.
+    def _check_allowed(self, args: Sequence[str]) -> None:
+        if args[0] not in self._programs:
+            not_allowed: str = f"{args[0]} is not one of the programs this runner may start"
+            raise PermissionError(not_allowed)
 
 
 class RealCommandError(AssertionError): ...
