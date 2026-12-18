@@ -46,15 +46,16 @@ class FakeCommands:
     def answer(self, args: Sequence[str], stdin_text: str | None) -> CommandResult:
         key: tuple[str, ...] = tuple(args)
         # The longest scripted prefix wins, so one entry covers every call of a kind.
-        prefixes: list[tuple[str, ...]] = [
-            prefix for prefix in self._script if key[: len(prefix)] == prefix
-        ]
-        if not prefixes:
+        prefix: tuple[str, ...] | None = max(
+            (prefix for prefix in self._script if key[: len(prefix)] == prefix),
+            key=len,
+            default=None,
+        )
+        if prefix is None:
             message: str = f"unscripted command: {key} with input {stdin_text!r}"
             raise AssertionError(message)
-        result: ScriptedResult = self._script[max(prefixes, key=len)]
         self._answered.add((key, stdin_text))
-        return completed(key, result.returncode, stdout=result.stdout)
+        return completed(key, self._script[prefix].returncode, stdout=self._script[prefix].stdout)
 
 
 class FakeRunner(CommandRunner):
@@ -88,11 +89,10 @@ class RealCommandError(AssertionError): ...
 REAL_COMMAND: str = "a test tried to run a real command"
 
 
-# Keeps a test off the real machine: no real commands, and its own HOME and git config.
+# Keeps a test off the real machine: no real commands, and its own HOME (so its own ~/.gitconfig).
 @pytest.fixture
 def isolate_from_the_machine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # A Mock takes any arguments the real functions take.
     monkeypatch.setattr("subprocess.run", Mock(side_effect=RealCommandError(REAL_COMMAND)))
     monkeypatch.setattr("subprocess.Popen", Mock(side_effect=RealCommandError(REAL_COMMAND)))
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / ".gitconfig"))
