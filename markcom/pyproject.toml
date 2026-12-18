@@ -8,6 +8,10 @@ dependencies = [
     "pydantic-settings>=2.12",
 ]
 
+# pytest loads markcom.testing's fixtures wherever markcom and pytest are both installed.
+[project.entry-points.pytest11]
+markcom = "markcom.testing"
+
 [project.optional-dependencies]
 # no Qt, so notification-only apps stay small
 desktop = [
@@ -27,6 +31,10 @@ nicegui = [
     "nicegui>=4.0",
     "uvicorn>=0.54",
     "wsproto>=1.3",
+]
+# test fakes for markcom.commands and a guard that keeps tests off the real machine
+testing = [
+    "pytest>=9",
 ]
 # NASA Power of Ten and MISRA C checks; the cppcheck wheel bundles cppcheck and misra.py
 critical = [
