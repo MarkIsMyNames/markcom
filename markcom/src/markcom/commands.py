@@ -12,6 +12,8 @@ logger: logging.Logger = logging.getLogger(__name__)
 # Callers type results and failures without importing subprocess (ruff S404).
 type CommandResult = subprocess.CompletedProcess[str]
 CommandFailedError = subprocess.CalledProcessError
+# Builds a CommandResult, such as a fake runner's answer.
+CompletedCommand = subprocess.CompletedProcess
 
 
 class BackgroundProcess(AbstractContextManager[None]):

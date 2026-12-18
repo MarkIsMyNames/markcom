@@ -1,14 +1,14 @@
-import subprocess
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import override
+from unittest.mock import Mock
 
 import pytest
 
-from markcom.commands import CommandResult, CommandRunner
+from markcom.commands import CommandResult, CommandRunner, CompletedCommand
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ SUCCEEDED: ScriptedResult = ScriptedResult(0, "")
 def completed(
     args: Sequence[str], returncode: int = 0, stderr: str = "", stdout: str = ""
 ) -> CommandResult:
-    return subprocess.CompletedProcess(tuple(args), returncode, stdout, stderr)
+    return CompletedCommand(tuple(args), returncode, stdout, stderr)
 
 
 # Answers each command from a script keyed by argument prefixes; anything unscripted fails.
@@ -85,20 +85,14 @@ class FakeRunner(CommandRunner):
 class RealCommandError(AssertionError): ...
 
 
-# subprocess.run's and Popen's keyword values, as markcom's runners pass them.
-type ProcessOption = str | bool | Mapping[str, str] | None
-
-
-def _refuse_real_command(args: Sequence[str], **options: ProcessOption) -> None:
-    del options
-    message: str = f"a test tried to run a real command: {args}"
-    raise RealCommandError(message)
+REAL_COMMAND: str = "a test tried to run a real command"
 
 
 # Keeps a test off the real machine: no real commands, and its own HOME and git config.
 @pytest.fixture
 def isolate_from_the_machine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(subprocess, "run", _refuse_real_command)
-    monkeypatch.setattr(subprocess, "Popen", _refuse_real_command)
+    # A Mock takes any arguments the real functions take.
+    monkeypatch.setattr("subprocess.run", Mock(side_effect=RealCommandError(REAL_COMMAND)))
+    monkeypatch.setattr("subprocess.Popen", Mock(side_effect=RealCommandError(REAL_COMMAND)))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / ".gitconfig"))
