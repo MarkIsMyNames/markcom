@@ -537,8 +537,8 @@ wheels = [
 
 [[package]]
 name = "markcom"
-version = "0.7.0"
-source = { git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.7.0#1e093c4c54d39b8ff7b168f2da5dd9cdb69d36f6" }
+version = "0.12.0"
+source = { git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.12.0#47b6ed2a22bc61c7a4eb558f155c90b3bd5a0cac" }
 dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
@@ -1057,7 +1057,7 @@ dev = [
 requires-dist = [
     { name = "github-action-utils", specifier = ">=2.0" },
     { name = "gitpython", specifier = ">=3.2.1" },
-    { name = "markcom", git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.7.0" },
+    { name = "markcom", git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.12.0" },
     { name = "semver", specifier = ">=3.0" },
     { name = "tomlkit", specifier = ">=0.15.2" },
 ]
