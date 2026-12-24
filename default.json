@@ -40,26 +40,54 @@
         "pinDigest"
       ],
       "groupName": "non-major updates",
-      "automerge": true,
-      "matchDepNames": [
-        "!python",
-        "!node"
-      ]
+      "automerge": true
     },
     {
-      "description": "Major updates of everything: one PR each, merged only after review",
+      "description": "Major updates of everything not listed below: one PR each, merged only after review",
       "matchUpdateTypes": [
         "major"
       ],
       "automerge": false
     },
     {
-      "description": "Python and Node.js runtime updates: their own PR, merged only after review",
+      "description": "Test packages: major updates too merge once CI passes",
+      "extends": [
+        "packages:test"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Test packages Renovate's own list leaves out",
+      "matchPackageNames": [
+        "@playwright/**",
+        "coverage",
+        "hypothesis",
+        "playwright**",
+        "pytest**"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Pre-commit hooks: major updates too merge once CI passes",
+      "matchManagers": [
+        "pre-commit"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "shellcheck-py's four-part tags (v0.12.0.1) are not semver, so Renovate would skip them as unstable",
+      "matchPackageNames": [
+        "shellcheck-py/shellcheck-py"
+      ],
+      "versioning": "pep440"
+    },
+    {
+      "description": "Python and Node.js runtime updates: their own PR; major ones merge only after review",
       "matchDepNames": [
         "python",
         "node"
       ],
-      "automerge": false
+      "groupName": null
     },
     {
       "description": "markcom is pinned by its markcom-v<version> git tag, which Renovate cannot read as a version on its own",
