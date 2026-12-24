@@ -114,9 +114,22 @@ jobs:
       - name: Power of Ten and MISRA C
         run: uv run --locked --project ../markcom --no-dev --group critical pytest -q test/critical_test.py
 
+  # the one check to require on main, so adding or renaming a job never changes the branch's rules
+  ci-required:
+    # a job skipped because one it needs failed would count as passed
+    if: always()
+    needs: [python-libraries, versions-unchanged, web-libraries, c-library, security]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail unless every check passed
+        # versions-unchanged is skipped on main
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
   release:
     if: github.event_name == 'push'
-    needs: [python-libraries, web-libraries, c-library]
+    needs: ci-required
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
