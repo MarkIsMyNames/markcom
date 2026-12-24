@@ -1,6 +1,4 @@
 {
-  "max_function_lines": 60,
-  "min_assertions": 2,
   "banned_calls": [
     "strcmp",
     "strcpy",

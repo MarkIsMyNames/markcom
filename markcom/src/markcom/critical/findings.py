@@ -9,6 +9,7 @@ class Check(StrEnum):
     CPPCHECK = "cppcheck"
     SAFELINT = "safelint"
     LOOP_BOUNDS = "loop_bounds"
+    DYNAMIC_CALLS = "dynamic_calls"
     BANNED_CALLS = "banned_calls"
     PREPROCESSOR = "preprocessor"
     POINTERS = "pointers"

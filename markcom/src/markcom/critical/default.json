@@ -1,0 +1,12 @@
+{
+  "max_function_lines": 60,
+  "min_assertions": 2,
+  "assertion_names": [
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne"
+  ]
+}

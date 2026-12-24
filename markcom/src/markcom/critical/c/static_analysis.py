@@ -7,6 +7,7 @@ from typing import Final
 from cppcheck import get_cppcheck_dir
 
 from markcom.commands import CommandRunner
+from markcom.config import ConfigError
 from markcom.critical.findings import Check, Finding
 from markcom.critical.language import Project
 
@@ -32,6 +33,9 @@ class CppcheckFailedError(RuntimeError): ...
 def check_cppcheck(
     runner: CommandRunner, sources: Sequence[Path], project: Project
 ) -> Iterator[Finding]:
+    if project.settings.compile_commands is None:
+        unset: str = "critical.json needs compile_commands to check C"
+        raise ConfigError(unset)
     compile_commands = project.base / project.settings.compile_commands
     if not compile_commands.is_file():
         missing: str = f"{compile_commands} not found: build the project first"

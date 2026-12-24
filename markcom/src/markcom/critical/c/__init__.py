@@ -1,22 +1,30 @@
 from collections.abc import Iterator, Sequence
-from pathlib import Path
 from typing import ClassVar, override
 
 from markcom.commands import CommandRunner
-from markcom.critical.c.rules import load_c_rules
-from markcom.critical.c.source_checks import check_sources
-from markcom.critical.c.static_analysis import HEADER_SUFFIX, check_cppcheck
+from markcom.critical.c.rules import CRules
+from markcom.critical.c.source_checks import CSourceChecker
+from markcom.critical.c.static_analysis import check_cppcheck
 from markcom.critical.findings import Finding
-from markcom.critical.language import Language, Project
+from markcom.critical.language import LanguageExtras, Project
+from markcom.critical.syntax import SourceFile
 
 
-class CLanguage(Language):
-    suffixes: ClassVar[frozenset[str]] = frozenset({".c", HEADER_SUFFIX})
+class CExtras(LanguageExtras):
+    """MISRA C:2012 and markcom's house style."""
 
-    def __init__(self, runner: CommandRunner) -> None:
+    language: ClassVar[str] = "c"
+
+    def __init__(self, runner: CommandRunner, rules: CRules) -> None:
         self._runner = runner
+        self._rules = rules
+
+    @property
+    @override
+    def assertion_names(self) -> frozenset[str]:
+        return frozenset(self._rules.assertion_names)
 
     @override
-    def check(self, sources: Sequence[Path], project: Project) -> Iterator[Finding]:
-        yield from check_cppcheck(self._runner, sources, project)
-        yield from check_sources(sources, project, load_c_rules())
+    def check(self, files: Sequence[SourceFile], project: Project) -> Iterator[Finding]:
+        yield from check_cppcheck(self._runner, [source.file for source in files], project)
+        yield from CSourceChecker(project, self._rules).check(files)

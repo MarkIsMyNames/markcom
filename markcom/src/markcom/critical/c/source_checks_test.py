@@ -1,8 +1,10 @@
 import pytest
 
+from markcom.critical import check_files
 from markcom.critical.c.rules import load_c_rules
-from markcom.critical.c.source_checks import check_sources
+from markcom.critical.c.source_checks import CSourceChecker
 from markcom.critical.findings import Check
+from markcom.critical.language import LanguageExtras
 from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_project, make_settings
 
 ALLOWLISTED = (
@@ -11,6 +13,16 @@ ALLOWLISTED = (
     "void register_all(void) { CHECK(1); CHECK(1); register_cb(on_event); }\n"
     "void check_failed(void) {}\n"
 )
+
+
+class HouseStyle(LanguageExtras):
+    """The C extras without cppcheck, which static_analysis_test covers."""
+
+    language = "c"
+    assertion_names = frozenset(load_c_rules().assertion_names)
+
+    def check(self, files, project):
+        return CSourceChecker(project, load_c_rules()).check(files)
 
 
 def safelint_rules(result):
@@ -24,7 +36,7 @@ def findings(tmp_path, source, name="planted.c", settings=None):
     keep.write_text(ALLOWLISTED + "static int kept;\n", encoding="utf-8")
     project = make_project(tmp_path, settings or make_settings())
     result = {check: [] for check in Check}
-    for finding in check_sources([path, keep], project, load_c_rules()):
+    for finding in check_files([path, keep], project, [HouseStyle()]):
         result[finding.check].append(finding.text)
     result[Check.STALE_ALLOWLIST] = project.allow.stale()
     return result
@@ -63,13 +75,18 @@ def test_loop_bounds_passes_bounded_loops(tmp_path, source):
     ],
 )
 def test_dynamic_calls_detects_planted(tmp_path, source):
-    assert "dynamic_allocation" in safelint_rules(findings(tmp_path, source))
+    assert findings(tmp_path, source)["dynamic_calls"] != []
 
 
 def test_dynamic_calls_uses_the_setting(tmp_path):
     source = "void f(void) { pool_take(); }"
     settings = make_settings(dynamic_calls=["pool_take"])
-    assert "dynamic_allocation" in safelint_rules(findings(tmp_path, source, settings=settings))
+    assert findings(tmp_path, source, settings=settings)["dynamic_calls"] != []
+
+
+def test_heap_calls_are_findings_without_a_setting(tmp_path):
+    source = "void f(void) { malloc(4U); }"
+    assert "dynamic_allocation" in safelint_rules(findings(tmp_path, source))
 
 
 def test_assertions_counts_only_check_without_project_names(tmp_path):
@@ -201,11 +218,6 @@ def test_clean_code_has_no_findings(tmp_path):
     assert all(found == [] for found in findings(tmp_path, source).values())
 
 
-def test_c_rules_are_power_of_ten():
-    rules = load_c_rules()
-    assert (rules.max_function_lines, rules.min_assertions) == (60, 2)
-
-
 def test_function_length_detects_planted(tmp_path):
     source = "int f(int x) {\n" + "  x++;\n" * 60 + "  return x;\n}\n"
     assert "function_length" in safelint_rules(findings(tmp_path, source))
@@ -268,6 +280,8 @@ def test_inline_suppressions_still_count(tmp_path):
         "int f(const char *p) { CHECK(1); CHECK(1); return *p; }",
         "int f(int buf[]) { CHECK(1); CHECK(1); return buf[0]; }",
         "int *f(int *p) { CHECK(1); CHECK(1); return p; }",
+        "int f(int self) { CHECK(1); CHECK(1); return self; }",
+        "int f(int _x) { CHECK(1); CHECK(1); return _x; }",
     ],
 )
 def test_parameter_checks_detects_planted(tmp_path, source):
