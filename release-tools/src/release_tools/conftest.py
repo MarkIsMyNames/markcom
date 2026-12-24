@@ -39,12 +39,14 @@ class Clone:
 
     def __init__(self, tmp_path: Path) -> None:
         self.origin = Repo.init(tmp_path / "origin.git", bare=True, initial_branch="main")
+        # pushes start background maintenance, whose lock files race the clone below
+        with self.origin.config_writer() as config:
+            config.set_value("receive", "autoGC", "false")
         # No hooks: push only copies commits from real repository.
         Repo(ROOT).git(c="core.hooksPath=/dev/null").push(
             self.origin.working_dir, "HEAD:refs/heads/main"
         )
-        # copy objects: a hard link races git's background commit-graph write in the origin
-        self.repo = Repo.clone_from(self.origin.working_dir, tmp_path / "work", no_hardlinks=True)
+        self.repo = Repo.clone_from(self.origin.working_dir, tmp_path / "work")
         with self.repo.config_writer() as config:
             config.set_value("user", "name", "test")
             config.set_value("user", "email", "test@example.com")
