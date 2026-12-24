@@ -187,6 +187,7 @@ def test_loop_bounds_passes_loops_over_a_collection(tmp_path, name, source):
     [
         ("a.py", "def serve():\n    while True:\n        step()\n"),
         ("a.rs", "fn serve() { loop { step(); } }"),
+        ("a.rs", "fn serve() { 'run: loop { step(); } }"),
         ("a.cpp", "void Server::serve() { for (;;) { step(); } }"),
         ("a.go", "package a\nfunc serve() { for { step() } }"),
         ("A.java", "class A { void serve() { for (;;) { step(); } } }"),
@@ -205,6 +206,7 @@ def test_super_loops_may_be_endless(tmp_path, name, source):
         ("a.go", "package a\nfunc serve() { for ready { step() } }"),
         ("a.go", "package a\nfunc serve() { for i := 0; i < n; i++ { step() } }"),
         ("a.rs", "fn serve() { while ready() { step(); } }"),
+        ("a.cpp", "void serve() { for (int i = 0;; ++i) { step(); } }"),
     ],
 )
 def test_super_loops_excuse_only_endless_loops(tmp_path, name, source):

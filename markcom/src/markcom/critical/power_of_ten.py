@@ -25,17 +25,23 @@ from markcom.critical.syntax import (
 
 FOR: Final = "for_statement"
 FOR_RUST: Final = "for_expression"
-LOOP_RUST: Final = "loop_expression"
-WHILE: Final = "while_statement"
 LOOP_TYPES: Final = frozenset(
-    {FOR, FOR_RUST, LOOP_RUST, WHILE, "while_expression", "do_statement", "do_while_statement"}
+    {
+        FOR,
+        FOR_RUST,
+        "do_statement",
+        "do_while_statement",
+        "loop_expression",
+        "while_expression",
+        "while_statement",
+    }
 )
-EMPTY_JAVASCRIPT: Final = "empty_statement"
 FOR_CLAUSE_GO: Final = "for_clause"
 # Python's and Go's for over a collection
 ITERATES: Final = frozenset({"in", "range_clause"})
 KIND_SUFFIX: Final = re.compile(r"_(statement|expression)$")
-TRUE_PYTHON: Final = "True"
+# `for (;;)`, Go's `for {`, Rust's `loop {`, and `while True:` as Python has no other
+ENDLESS: Final = re.compile(r"for\s*(\(\s*;\s*;\s*\)|\{)|('\w+\s*:\s*)?loop\s*\{|while True:")
 ENDLESS_RANGE: Final = ".."
 OR: Final = re.compile(r"\|\||\bor\b")
 BINARY: Final = frozenset({"binary_expression"})
@@ -57,13 +63,6 @@ SET_ASIDE_WITH_VOID: Final = frozenset({"c", "cpp"})
 UNUSED_PREFIX: Final = "_"
 
 
-def _condition(loop: Node) -> Node | None:
-    clause = next((child for child in loop.children if child.type == FOR_CLAUSE_GO), loop)
-    condition = clause.child_by_field_name(CONDITION)
-    # JavaScript's `for (;;)` holds an empty statement
-    return None if condition is None or condition.type == EMPTY_JAVASCRIPT else condition
-
-
 def _is_fixed_comparison(comparison: Node) -> bool:
     return node_text(comparison.child_by_field_name("operator")) in BOUNDING_OPERATORS and bool(
         FIXED_BOUND.fullmatch(node_text(comparison.child_by_field_name("right")))
@@ -77,26 +76,12 @@ def _is_bounded(loop: Node) -> bool:
         return False
     if any(child.type in ITERATES for child in loop.children):
         return True
-    condition = _condition(loop)
+    clause = next((child for child in loop.children if child.type == FOR_CLAUSE_GO), loop)
+    condition = clause.child_by_field_name(CONDITION)
     return (
         condition is not None
         and OR.search(node_text(condition)) is None
         and any(map(_is_fixed_comparison, descendants(condition, BINARY)))
-    )
-
-
-def _is_while_go(loop: Node) -> bool:
-    # `for ready {}` has a bare condition where other loops have `(`, a clause or the body
-    header = loop.children[1]
-    return header.is_named and header.type not in {FOR_CLAUSE_GO, "block"}
-
-
-def _is_endless(loop: Node) -> bool:
-    if loop.type == FOR:
-        return _condition(loop) is None and not _is_while_go(loop)
-    # Python has no other endless loop
-    return loop.type == LOOP_RUST or (
-        loop.type == WHILE and node_text(loop.child_by_field_name(CONDITION)) == TRUE_PYTHON
     )
 
 
@@ -136,7 +121,7 @@ class PowerOfTenChecker:
         for loop in descendants(source.root, LOOP_TYPES):
             name = enclosing_function(loop)
             if _is_bounded(loop) or (
-                _is_endless(loop) and self.project.allow.excuses(super_loops, name)
+                ENDLESS.match(node_text(loop)) and self.project.allow.excuses(super_loops, name)
             ):
                 continue
             text = f"{name or source.path} has an unbounded {KIND_SUFFIX.sub('', loop.type)}"
