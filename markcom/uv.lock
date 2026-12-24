@@ -1188,6 +1188,10 @@ window = [
 ]
 
 [package.dev-dependencies]
+critical = [
+    { name = "markcom", extra = ["critical"] },
+    { name = "pytest" },
+]
 dev = [
     { name = "bandit" },
     { name = "httpx" },
@@ -1223,6 +1227,10 @@ requires-dist = [
 provides-extras = ["desktop", "window", "web", "nicegui", "critical"]
 
 [package.metadata.requires-dev]
+critical = [
+    { name = "markcom", extras = ["critical"] },
+    { name = "pytest", specifier = ">=9.0" },
+]
 dev = [
     { name = "bandit", specifier = ">=1.9" },
     { name = "httpx", specifier = ">=0.28" },

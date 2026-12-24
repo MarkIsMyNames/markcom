@@ -3,7 +3,7 @@ import json
 import pytest
 
 from markcom.config import ConfigError
-from markcom.critical import check_project
+from markcom.critical import UnsupportedLanguageError, check_project
 from markcom.critical.samples_test import (
     CHECK_HEADER,
     CLEAN_HEADER,
@@ -49,6 +49,16 @@ def test_empty_source_glob_raises(project):
         json.dumps({**settings, "sources": ["nothing/*.c"]}), encoding="utf-8"
     )
     with pytest.raises(FileNotFoundError):
+        check_project(project / "critical.json")
+
+
+def test_sources_of_an_unsupported_language_raise(project):
+    (project / "src" / "main.rs").write_text("fn main() {}\n", encoding="utf-8")
+    settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
+    (project / "critical.json").write_text(
+        json.dumps({**settings, "sources": ["src/*.c", "src/*.rs"]}), encoding="utf-8"
+    )
+    with pytest.raises(UnsupportedLanguageError):
         check_project(project / "critical.json")
 
 

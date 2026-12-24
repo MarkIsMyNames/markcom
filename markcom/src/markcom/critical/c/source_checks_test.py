@@ -1,9 +1,9 @@
 import pytest
 
-from markcom.critical.findings import DeviationUse
-from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_settings
-from markcom.critical.settings import load_fixed_rules
-from markcom.critical.source import check_sources
+from markcom.critical.c.rules import load_c_rules
+from markcom.critical.c.source_checks import check_sources
+from markcom.critical.findings import Check
+from markcom.critical.samples_test import ASSERTION_DEFINE, SETTINGS, make_project, make_settings
 
 ALLOWLISTED = (
     "void task_run(void) { CHECK(1); CHECK(1); for (;;) {} }\n"
@@ -17,19 +17,17 @@ def safelint_rules(result):
     return {finding.split(": ")[1] for finding in result["safelint"]}
 
 
-def findings(tmp_path, source, name="planted.c", settings=None, rules=None):
+def findings(tmp_path, source, name="planted.c", settings=None):
     path = tmp_path / name
     path.write_text(source, encoding="utf-8")
     keep = tmp_path / "kept.c"
     keep.write_text(ALLOWLISTED + "static int kept;\n", encoding="utf-8")
-    settings = settings or make_settings()
-    return check_sources(
-        [path, keep],
-        tmp_path,
-        settings,
-        rules or load_fixed_rules(),
-        DeviationUse(settings.deviations),
-    )
+    project = make_project(tmp_path, settings or make_settings())
+    result = {check: [] for check in Check}
+    for finding in check_sources([path, keep], project, load_c_rules()):
+        result[finding.check].append(finding.text)
+    result[Check.STALE_ALLOWLIST] = project.allow.stale()
+    return result
 
 
 @pytest.mark.parametrize(
@@ -203,8 +201,8 @@ def test_clean_code_has_no_findings(tmp_path):
     assert all(found == [] for found in findings(tmp_path, source).values())
 
 
-def test_fixed_rules_are_power_of_ten():
-    rules = load_fixed_rules()
+def test_c_rules_are_power_of_ten():
+    rules = load_c_rules()
     assert (rules.max_function_lines, rules.min_assertions) == (60, 2)
 
 

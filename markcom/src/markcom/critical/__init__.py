@@ -1,12 +1,17 @@
 import os
+from collections import defaultdict
 from pathlib import Path
 
 from markcom.commands import SubprocessRunner
 from markcom.config import load_config
-from markcom.critical.findings import Check, DeviationUse
-from markcom.critical.settings import CriticalSettings, load_fixed_rules
-from markcom.critical.source import check_sources
-from markcom.critical.static_analysis import PROGRAMS, check_cppcheck
+from markcom.critical.c import CLanguage
+from markcom.critical.c.static_analysis import PROGRAMS
+from markcom.critical.findings import AllowlistUse, DeviationUse
+from markcom.critical.language import Language, Project
+from markcom.critical.settings import CriticalSettings
+
+
+class UnsupportedLanguageError(ValueError): ...
 
 
 def _matching(base: Path, patterns: list[str], exclude: list[str]) -> list[Path]:
@@ -21,18 +26,29 @@ def _matching(base: Path, patterns: list[str], exclude: list[str]) -> list[Path]
     return [path for path in dict.fromkeys(found) if path not in excluded]
 
 
+def _language_of(sources: list[Path], languages: tuple[Language, ...]) -> Language:
+    suffixes = {source.suffix for source in sources}
+    for language in languages:
+        if suffixes <= language.suffixes:
+            return language
+    unsupported: str = f"no one language covers {', '.join(sorted(suffixes))} files"
+    raise UnsupportedLanguageError(unsupported)
+
+
 def check_project(settings_path: Path) -> dict[str, list[str]]:
     settings = load_config(settings_path, CriticalSettings)
     # globs and reported paths are relative to the folder holding critical.json
     base = settings_path.resolve().parent
     sources = _matching(base, settings.sources, settings.exclude)
-    runner = SubprocessRunner(PROGRAMS, os.environ)
-    deviations = DeviationUse(settings.deviations)
-    findings = {
-        "cppcheck": check_cppcheck(
-            runner, sources, base, base / settings.compile_commands, deviations
-        ),
-        **check_sources(sources, base, settings, load_fixed_rules(), deviations),
-    }
-    findings[Check.STALE_DEVIATION] = deviations.stale()
-    return {check: found for check, found in findings.items() if found}
+    languages = (CLanguage(SubprocessRunner(PROGRAMS, os.environ)),)
+    project = Project(
+        base, settings, AllowlistUse(settings.allowlists), DeviationUse(settings.deviations)
+    )
+    findings = list(_language_of(sources, languages).check(sources, project))
+    # only once every check has run is an unused entry stale
+    findings.extend(project.allow.stale())
+    findings.extend(project.deviations.stale())
+    by_check: defaultdict[str, list[str]] = defaultdict(list)
+    for finding in findings:
+        by_check[finding.check].append(finding.text)
+    return dict(by_check)

@@ -1,9 +1,4 @@
-from pathlib import Path
-from typing import Final
-
-from markcom.config import StrictModel, load_config
-
-DEFAULTS: Final = Path(__file__).with_name("default.json")
+from markcom.config import StrictModel
 
 
 class Allowlists(StrictModel):
@@ -31,16 +26,3 @@ class CriticalSettings(StrictModel):
     assertion_names: list[str]
     allowlists: Allowlists
     deviations: list[Deviation]
-
-
-class FixedRules(StrictModel):
-    max_function_lines: int
-    min_assertions: int
-    banned_calls: list[str]
-    assertion_names: list[str]
-    assertion_define: str
-    assertion_header: str
-
-
-def load_fixed_rules() -> FixedRules:
-    return load_config(DEFAULTS, FixedRules)

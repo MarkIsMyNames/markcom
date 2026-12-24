@@ -37,6 +37,11 @@ critical = [
 ]
 
 [dependency-groups]
+# no Qt, so CI can test a project's critical.json without its system libraries
+critical = [
+    "markcom[critical]",
+    "pytest>=9.0",
+]
 dev = [
     "markcom[window,nicegui,critical]",
     "bandit>=1.9",

@@ -12,9 +12,12 @@ from safelint.rules.function_length import FunctionLengthRule
 from safelint.rules.loop_safety import UnboundedLoopRule
 from safelint.rules.state_purity import GlobalMutationRule
 
-from markcom.critical.findings import AllowlistUse, Check, DeviationUse, Finding, SourceFile
-from markcom.critical.queries import FUNCTIONS, named, node_at, node_text, start_line
-from markcom.critical.settings import Allowlists, CriticalSettings, FixedRules
+from markcom.critical.c.queries import FUNCTIONS
+from markcom.critical.c.rules import CRules
+from markcom.critical.findings import Check, Finding
+from markcom.critical.language import Project
+from markcom.critical.settings import CriticalSettings
+from markcom.critical.syntax import SourceFile, named, node_at, node_text, start_line
 
 # on in SafeLint's defaults; markcom's loop_bounds is stricter
 SAFELINT_OFF: Final = (UnboundedLoopRule.name,)
@@ -27,7 +30,7 @@ SAFELINT_ON: Final = (
 )
 
 
-def _safelint_config(settings: CriticalSettings, rules: FixedRules) -> dict[str, object]:
+def _safelint_config(settings: CriticalSettings, rules: CRules) -> dict[str, object]:
     config = copy.deepcopy(DEFAULTS)
     safelint_rules = config["rules"]
     for name in SAFELINT_OFF:
@@ -46,14 +49,15 @@ def _safelint_config(settings: CriticalSettings, rules: FixedRules) -> dict[str,
     return config
 
 
-def _excused(allow: AllowlistUse, lists: Allowlists, source: SourceFile, found: Violation) -> bool:
+def _excused(project: Project, source: SourceFile, found: Violation) -> bool:
+    lists = project.settings.allowlists
     if found.rule == GlobalMutationRule.name:
         # SafeLint's columns span the global's name
         name = node_text(node_at(source.root, found.lineno, found.column_start, found.column_end))
-        return allow.excuses(lists.globals, f"{source.file.name}:{name}")
+        return project.allow.excuses(lists.globals, f"{source.file.name}:{name}")
     if found.rule == MissingAssertionsRule.name:
         return any(
-            allow.excuses(lists.assertion_exempt, name)
+            project.allow.excuses(lists.assertion_exempt, name)
             for function, name in named(FUNCTIONS, source.root)
             if start_line(function) == found.lineno
         )
@@ -61,23 +65,16 @@ def _excused(allow: AllowlistUse, lists: Allowlists, source: SourceFile, found: 
 
 
 def check_safelint(
-    files: tuple[SourceFile, ...],
-    settings: CriticalSettings,
-    rules: FixedRules,
-    allow: AllowlistUse,
-    deviations: DeviationUse,
+    files: tuple[SourceFile, ...], project: Project, rules: CRules
 ) -> Iterator[Finding]:
-    engine = SafetyEngine(_safelint_config(settings, rules))
+    engine = SafetyEngine(_safelint_config(project.settings, rules))
     for source in files:
         result = engine.check_file(str(source.file))
         # suppressed findings still count: no inline suppressions
-        violations = list(result.violations)
-        violations.extend(result.suppressed)
-        for violation in violations:
-            if not _excused(allow, settings.allowlists, source, violation) and not (
-                deviations.excuses(source.path, violation.rule)
-            ):
-                yield Finding(
-                    Check.SAFELINT,
-                    f"{source.path}:{violation.lineno}: {violation.rule}: {violation.message}",
-                )
+        for violation in (*result.violations, *result.suppressed):
+            if _excused(project, source, violation):
+                continue
+            if project.deviations.excuses(source.path, violation.rule):
+                continue
+            text = f"{violation.rule}: {violation.message}"
+            yield source.finding(Check.SAFELINT, violation.lineno, text)
