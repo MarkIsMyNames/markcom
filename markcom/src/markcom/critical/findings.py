@@ -1,15 +1,17 @@
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path, PurePosixPath
-
-from tree_sitter import Node
+from pathlib import PurePosixPath
 
 from markcom.critical.settings import Allowlists, Deviation
 
 
 class Check(StrEnum):
+    CPPCHECK = "cppcheck"
     SAFELINT = "safelint"
+    INDIRECT_RECURSION = "indirect_recursion"
+    MUTABLE_STATICS = "mutable_statics"
     LOOP_BOUNDS = "loop_bounds"
+    DYNAMIC_CALLS = "dynamic_calls"
     BANNED_CALLS = "banned_calls"
     PREPROCESSOR = "preprocessor"
     POINTERS = "pointers"
@@ -19,10 +21,9 @@ class Check(StrEnum):
 
 
 @dataclass(frozen=True)
-class SourceFile:
-    file: Path
-    path: str
-    root: Node
+class Finding:
+    check: Check
+    text: str
 
 
 class AllowlistUse:
@@ -38,10 +39,10 @@ class AllowlistUse:
         self._used.append((allowlist, entry))
         return True
 
-    def stale(self) -> list[str]:
+    def stale(self) -> list[Finding]:
         # pydantic models iterate as (field, value): each allowlist with its name
         return [
-            f"{kind} entry {entry} excuses nothing"
+            Finding(Check.STALE_ALLOWLIST, f"{kind} entry {entry} excuses nothing")
             for kind, entries in self._allowlists
             for entry in entries
             if not any(used is entries and name == entry for used, name in self._used)
@@ -64,15 +65,12 @@ class DeviationUse:
         self._used.extend(matching)
         return bool(matching)
 
-    def stale(self) -> list[str]:
+    def stale(self) -> list[Finding]:
         return [
-            f"deviation {deviation.rule} for {deviation.files} excuses nothing"
+            Finding(
+                Check.STALE_DEVIATION,
+                f"deviation {deviation.rule} for {deviation.files} excuses nothing",
+            )
             for deviation in self._deviations
             if deviation not in self._used
         ]
-
-
-@dataclass(frozen=True)
-class Finding:
-    check: Check
-    text: str

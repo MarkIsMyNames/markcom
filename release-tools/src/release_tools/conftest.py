@@ -1,4 +1,5 @@
 import json
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -119,6 +120,13 @@ class Clone:
 
     def file_at_origin_main(self, relative: str) -> str:
         return self.origin.git.show(f"main:{relative}")
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_git(monkeypatch):
+    # git commit passes its author and index to hooks, and so to tests pre-commit runs
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
 
 
 @pytest.fixture(autouse=True)

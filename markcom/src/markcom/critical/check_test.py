@@ -3,7 +3,8 @@ import json
 import pytest
 
 from markcom.config import ConfigError
-from markcom.critical import check_project
+from markcom.critical import UnsupportedLanguageError, check_project
+from markcom.critical.safelint_check import SourceNotCheckedError
 from markcom.critical.samples_test import (
     CHECK_HEADER,
     CLEAN_HEADER,
@@ -50,6 +51,52 @@ def test_empty_source_glob_raises(project):
     )
     with pytest.raises(FileNotFoundError):
         check_project(project / "critical.json")
+
+
+def write_settings(project, **changes):
+    settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
+    (project / "critical.json").write_text(json.dumps({**settings, **changes}), encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["notes.txt", "tool.py", "main.go"])
+def test_sources_of_an_unsupported_language_raise(project, name):
+    (project / "src" / name).write_text("x = 1\n", encoding="utf-8")
+    write_settings(project, sources=[f"src/{name}"])
+    with pytest.raises(UnsupportedLanguageError):
+        check_project(project / "critical.json")
+
+
+def test_c_without_compile_commands_raises(project):
+    settings = json.loads((project / "critical.json").read_text(encoding="utf-8"))
+    del settings["compile_commands"]
+    (project / "critical.json").write_text(json.dumps(settings), encoding="utf-8")
+    with pytest.raises(ConfigError):
+        check_project(project / "critical.json")
+
+
+def test_one_project_may_mix_languages(project):
+    (project / "src" / "main.rs").write_text("fn main() { loop {} }\n", encoding="utf-8")
+    write_settings(project, sources=["src/*.c", "src/*.h", "src/*.rs"])
+    found = check_project(project / "critical.json")
+    assert [finding.split(":")[0] for finding in found["loop_bounds"]] == ["src/main.rs"]
+
+
+def test_files_safelint_cannot_read_raise(project):
+    (project / "src" / "huge.rs").write_text("// x\n" * 1_300_000, encoding="utf-8")
+    write_settings(project, sources=["src/*.rs"])
+    with pytest.raises(SourceNotCheckedError):
+        check_project(project / "critical.json")
+
+
+@pytest.mark.parametrize("folder", ["build", "tests"])
+def test_no_folder_is_skipped(project, folder):
+    (project / folder).mkdir()
+    (project / folder / "bad.rs").write_text(
+        "fn f() {\n" + "    g();\n" * 61 + "}\n", encoding="utf-8"
+    )
+    write_settings(project, sources=[f"{folder}/*.rs"])
+    found = check_project(project / "critical.json")["safelint"]
+    assert any("function_length" in finding for finding in found)
 
 
 @pytest.mark.parametrize(
@@ -123,3 +170,12 @@ def test_unused_deviation_is_a_finding(project):
         project, [{"rule": "misra-c2012-8.7", "files": "src/*.c", "reason": "library API"}]
     )
     assert check_project(project / "critical.json")["stale_deviation"] != []
+
+
+def test_projects_without_c_need_no_compile_commands(tmp_path):
+    (tmp_path / "main.rs").write_text("fn main() { loop {} }\n", encoding="utf-8")
+    lists = {k: [] for k in SETTINGS["allowlists"]}
+    settings = {**SETTINGS, "sources": ["*.rs"], "allowlists": lists}
+    del settings["compile_commands"]
+    (tmp_path / "critical.json").write_text(json.dumps(settings), encoding="utf-8")
+    assert "loop_bounds" in check_project(tmp_path / "critical.json")

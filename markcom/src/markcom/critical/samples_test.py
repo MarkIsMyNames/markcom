@@ -1,5 +1,7 @@
 import json
 
+from markcom.critical.findings import AllowlistUse, DeviationUse
+from markcom.critical.language import Project
 from markcom.critical.settings import CriticalSettings
 
 ASSERTION_DEFINE = "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
@@ -37,6 +39,12 @@ CHECK_HEADER = (
 
 def make_settings(**changes: object) -> CriticalSettings:
     return CriticalSettings.model_validate({**SETTINGS, **changes})
+
+
+def make_project(base, settings):
+    return Project(
+        base, settings, AllowlistUse(settings.allowlists), DeviationUse(settings.deviations)
+    )
 
 
 def write_compile_commands(folder, sources, flags=""):
