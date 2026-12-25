@@ -82,14 +82,6 @@
       "versioning": "pep440"
     },
     {
-      "description": "Python and Node.js runtime updates: their own PR; major ones merge only after review",
-      "matchDepNames": [
-        "python",
-        "node"
-      ],
-      "groupName": null
-    },
-    {
       "description": "markcom is pinned by its markcom-v<version> git tag, which Renovate cannot read as a version on its own",
       "matchDepNames": [
         "markcom"
