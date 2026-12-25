@@ -1,4 +1,8 @@
-from markcom.config import StrictModel
+from pathlib import Path
+
+from markcom.config import StrictModel, load_config
+
+CONFIG_PATH: Path = Path(__file__).with_name("config.json")
 
 
 class Allowlists(StrictModel):
@@ -27,3 +31,31 @@ class CriticalSettings(StrictModel):
     assertion_names: list[str]
     allowlists: Allowlists
     deviations: list[Deviation]
+
+
+class SafelintRules(StrictModel):
+    # on in SafeLint's defaults; markcom's loop_bounds is stricter
+    off: list[str]
+    # off in SafeLint's defaults, by the Power of Ten rule each checks;
+    # each runs only on the languages it knows
+    on: dict[str, list[str]]
+
+
+class CRules(StrictModel):
+    banned_calls: list[str]
+    assertion_names: list[str]
+    assertion_define: str
+    assertion_header: str
+
+
+class CriticalConfig(StrictModel):
+    """The rules every project is held to, unlike its own critical.json."""
+
+    max_function_lines: int
+    min_assertions: int
+    assertion_names: list[str]
+    safelint: SafelintRules
+    c: CRules
+
+
+CONFIG: CriticalConfig = load_config(CONFIG_PATH, CriticalConfig)

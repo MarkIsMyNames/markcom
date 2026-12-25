@@ -2,7 +2,6 @@ import os
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Final
 
 from safelint.languages import get_language_for_file
 
@@ -14,12 +13,8 @@ from markcom.critical.findings import AllowlistUse, DeviationUse, Finding
 from markcom.critical.language import LanguageExtras, Project
 from markcom.critical.power_of_ten import PowerOfTenChecker
 from markcom.critical.safelint_check import check_safelint
-from markcom.critical.settings import CriticalSettings
+from markcom.critical.settings import CONFIG, CriticalSettings
 from markcom.critical.syntax import SourceFile
-
-BUILT_IN_ASSERTIONS: Final = frozenset(
-    {"assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne"}
-)
 
 
 class UnsupportedLanguageError(ValueError): ...
@@ -51,9 +46,10 @@ def check_files(
     paths: Sequence[Path], project: Project, extras: Sequence[LanguageExtras]
 ) -> Iterator[Finding]:
     sources = [_parse(path, project) for path in sorted(paths)]
+    built_in = frozenset(CONFIG.assertion_names)
     own_assertions = {extra.language: extra.assertion_names for extra in extras}
     assertions = {
-        source.language: own_assertions.get(source.language, BUILT_IN_ASSERTIONS).union(
+        source.language: own_assertions.get(source.language, built_in).union(
             project.settings.assertion_names
         )
         for source in sources
