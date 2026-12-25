@@ -167,3 +167,12 @@ def test_unused_deviation_is_a_finding(project):
         project, [{"rule": "misra-c2012-8.7", "files": "src/*.c", "reason": "library API"}]
     )
     assert check_project(project / "critical.json")["stale_deviation"] != []
+
+
+def test_projects_without_c_need_no_compile_commands(tmp_path):
+    (tmp_path / "main.rs").write_text("fn main() { loop {} }\n", encoding="utf-8")
+    lists = {k: [] for k in SETTINGS["allowlists"]}
+    settings = {**SETTINGS, "sources": ["*.rs"], "allowlists": lists}
+    del settings["compile_commands"]
+    (tmp_path / "critical.json").write_text(json.dumps(settings), encoding="utf-8")
+    assert "loop_bounds" in check_project(tmp_path / "critical.json")

@@ -25,11 +25,8 @@ class LanguageExtras(ABC):
 
     # SafeLint's name for the language
     language: ClassVar[str]
-
-    @property
-    @abstractmethod
-    def assertion_names(self) -> frozenset[str]:
-        """The only assertions that count, besides the project's own."""
+    # the only assertions that count, besides the project's own
+    assertion_names: ClassVar[frozenset[str]]
 
     @abstractmethod
     def check(self, files: Sequence[SourceFile], project: Project) -> Iterator[Finding]: ...

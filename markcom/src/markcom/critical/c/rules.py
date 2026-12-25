@@ -1,17 +1,10 @@
-from pathlib import Path
 from typing import Final
 
-from markcom.config import StrictModel, load_config
-
-DEFAULTS: Final = Path(__file__).with_name("default.json")
-
-
-class CRules(StrictModel):
-    banned_calls: list[str]
-    assertion_names: list[str]
-    assertion_define: str
-    assertion_header: str
-
-
-def load_c_rules() -> CRules:
-    return load_config(DEFAULTS, CRules)
+BANNED_CALLS: Final = frozenset(
+    {"strcmp", "strcpy", "strcat", "strlen", "sprintf", "vsprintf", "gets", "atoi", "atol"}
+)
+ASSERTION: Final = "CHECK"
+ASSERTION_DEFINE: Final = (
+    "#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))"
+)
+ASSERTION_HEADER: Final = "safe_assert.h"

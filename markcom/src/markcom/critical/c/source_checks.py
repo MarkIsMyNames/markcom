@@ -7,7 +7,7 @@ from markcom.critical.c.queries import (
     DIRECTIVES,
     POINTER_CASTS,
 )
-from markcom.critical.c.rules import CRules
+from markcom.critical.c.rules import ASSERTION_DEFINE, ASSERTION_HEADER, BANNED_CALLS
 from markcom.critical.findings import Check, Finding
 from markcom.critical.language import Project
 from markcom.critical.syntax import (
@@ -23,7 +23,6 @@ from markcom.critical.syntax import (
 @dataclass(frozen=True)
 class CSourceChecker:
     project: Project
-    rules: CRules
 
     def check(self, files: Sequence[SourceFile]) -> Iterator[Finding]:
         defined = {name for source in files for _, name in functions(source.root)}
@@ -34,13 +33,13 @@ class CSourceChecker:
 
     def _banned_calls(self, source: SourceFile) -> Iterator[Finding]:
         for call, name in calls(source.root):
-            if name in self.rules.banned_calls:
+            if name in BANNED_CALLS:
                 yield source.finding(Check.BANNED_CALLS, start_line(call), f"calls {name}")
 
     def _preprocessor(self, source: SourceFile) -> Iterator[Finding]:
-        assertion = self.rules.assertion_define.split()
+        assertion = ASSERTION_DEFINE.split()
         allowed = {node.id for node in captured(ALLOWED_DIRECTIVES, source.root)}
-        in_header = source.file.name == self.rules.assertion_header
+        in_header = source.file.name == ASSERTION_HEADER
         for node in captured(DIRECTIVES, source.root):
             is_assertion = in_header and node_text(node).split() == assertion
             if node.id not in allowed and not is_assertion:

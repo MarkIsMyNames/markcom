@@ -30,7 +30,6 @@ LOOP_TYPES: Final = frozenset(
         FOR,
         FOR_RUST,
         "do_statement",
-        "do_while_statement",
         "loop_expression",
         "while_expression",
         "while_statement",

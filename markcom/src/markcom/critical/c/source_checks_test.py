@@ -1,7 +1,6 @@
 import pytest
 
 from markcom.critical import check_files
-from markcom.critical.c.rules import load_c_rules
 from markcom.critical.c.source_checks import CSourceChecker
 from markcom.critical.findings import Check
 from markcom.critical.language import LanguageExtras
@@ -19,10 +18,10 @@ class HouseStyle(LanguageExtras):
     """The C extras without cppcheck, which static_analysis_test covers."""
 
     language = "c"
-    assertion_names = frozenset(load_c_rules().assertion_names)
+    assertion_names = frozenset({"CHECK"})
 
     def check(self, files, project):
-        return CSourceChecker(project, load_c_rules()).check(files)
+        return CSourceChecker(project).check(files)
 
 
 def safelint_rules(result):

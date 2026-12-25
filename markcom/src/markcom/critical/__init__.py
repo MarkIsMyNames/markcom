@@ -1,23 +1,25 @@
 import os
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
-from itertools import groupby
-from operator import attrgetter
 from pathlib import Path
+from typing import Final
 
 from safelint.languages import get_language_for_file
 
 from markcom.commands import SubprocessRunner
 from markcom.config import load_config
 from markcom.critical.c import CExtras
-from markcom.critical.c.rules import load_c_rules
 from markcom.critical.c.static_analysis import PROGRAMS
 from markcom.critical.findings import AllowlistUse, DeviationUse, Finding
 from markcom.critical.language import LanguageExtras, Project
 from markcom.critical.power_of_ten import PowerOfTenChecker
 from markcom.critical.safelint_check import check_safelint
-from markcom.critical.settings import CriticalSettings, load_limits
+from markcom.critical.settings import CriticalSettings
 from markcom.critical.syntax import SourceFile
+
+BUILT_IN_ASSERTIONS: Final = frozenset(
+    {"assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq", "debug_assert_ne"}
+)
 
 
 class UnsupportedLanguageError(ValueError): ...
@@ -48,19 +50,19 @@ def _parse(file: Path, project: Project) -> SourceFile:
 def check_files(
     paths: Sequence[Path], project: Project, extras: Sequence[LanguageExtras]
 ) -> Iterator[Finding]:
-    limits = load_limits()
-    extras_by_language = {extra.language: extra for extra in extras}
-    sources = sorted((_parse(path, project) for path in paths), key=attrgetter("language", "file"))
-    for language, grouped in groupby(sources, key=attrgetter("language")):
-        files = list(grouped)
-        extra = extras_by_language.get(language)
-        names = limits.assertion_names if extra is None else extra.assertion_names
-        assertions = frozenset({*names, *project.settings.assertion_names})
-        yield from check_safelint(language, files, project, limits, assertions)
-        checker = PowerOfTenChecker(project, assertions)
-        for source in files:
-            yield from checker.check(source)
-        if extra is not None:
+    sources = [_parse(path, project) for path in sorted(paths)]
+    own_assertions = {extra.language: extra.assertion_names for extra in extras}
+    assertions = {
+        source.language: own_assertions.get(source.language, BUILT_IN_ASSERTIONS).union(
+            project.settings.assertion_names
+        )
+        for source in sources
+    }
+    yield from check_safelint(sources, project, assertions)
+    for source in sources:
+        yield from PowerOfTenChecker(project, assertions[source.language]).check(source)
+    for extra in extras:
+        if files := [source for source in sources if source.language == extra.language]:
             yield from extra.check(files, project)
 
 
@@ -71,7 +73,7 @@ def check_project(settings_path: Path) -> dict[str, list[str]]:
     project = Project(
         base, settings, AllowlistUse(settings.allowlists), DeviationUse(settings.deviations)
     )
-    extras = [CExtras(SubprocessRunner(PROGRAMS, os.environ), load_c_rules())]
+    extras = [CExtras(SubprocessRunner(PROGRAMS, os.environ))]
     findings = list(
         check_files(_matching(base, settings.sources, settings.exclude), project, extras)
     )
