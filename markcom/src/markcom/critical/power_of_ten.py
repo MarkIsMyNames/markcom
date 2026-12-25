@@ -11,6 +11,7 @@ from markcom.critical.findings import Check, Finding
 from markcom.critical.language import Project
 from markcom.critical.syntax import (
     CONDITION,
+    NAME,
     SourceFile,
     calls,
     descendants,
@@ -35,12 +36,9 @@ LOOP_TYPES: Final = frozenset(
         "while_statement",
     }
 )
-FOR_CLAUSE_GO: Final = "for_clause"
-# Python's and Go's for over a collection
-ITERATES: Final = frozenset({"in", "range_clause"})
 KIND_SUFFIX: Final = re.compile(r"_(statement|expression)$")
-# `for (;;)`, Go's `for {`, Rust's `loop {`, and `while True:` as Python has no other
-ENDLESS: Final = re.compile(r"for\s*(\(\s*;\s*;\s*\)|\{)|('\w+\s*:\s*)?loop\s*\{|while True:")
+# C's and C++'s `for (;;)`, Rust's `loop {`
+ENDLESS: Final = re.compile(r"for\s*\(\s*;\s*;\s*\)|('\w+\s*:\s*)?loop\s*\{")
 ENDLESS_RANGE: Final = ".."
 OR: Final = re.compile(r"\|\||\bor\b")
 BINARY: Final = frozenset({"binary_expression"})
@@ -50,16 +48,15 @@ FIXED_BOUND: Final = re.compile(
     r"(\([a-z_0-9 ]+\))?\(?(\d[\w.']*|(\w+(\.|::|->))*[A-Z][A-Z0-9_]*)\)?"
 )
 
-ASSERT_TYPES: Final = frozenset({"assert_statement"})
-IF_TYPES: Final = frozenset({"if_statement", "if_expression", "elif_clause", "else_if_clause"})
+IF_TYPES: Final = frozenset({"if_statement", "if_expression"})
 MATCH_RUST: Final = frozenset({"match_expression"})
 DISCARD_TYPES: Final = frozenset({"cast_expression"})
 VOID: Final = "void"
-PYTHON: Final = "python"
-SELF_PYTHON: Final = frozenset({"self", "cls"})
-# C and C++ set a parameter aside with (void)name, the rest by starting its name with _
-SET_ASIDE_WITH_VOID: Final = frozenset({"c", "cpp"})
+# C and C++ set a parameter aside with (void)name, Rust by starting its name with _
+RUST: Final = "rust"
 UNUSED_PREFIX: Final = "_"
+STATIC_RUST: Final = frozenset({"static_item"})
+MUTABLE_RUST: Final = "mutable_specifier"
 
 
 def _is_fixed_comparison(comparison: Node) -> bool:
@@ -73,10 +70,7 @@ def _is_bounded(loop: Node) -> bool:
         return not node_text(loop.child_by_field_name("value")).strip("()").endswith(ENDLESS_RANGE)
     if loop.type != FOR:
         return False
-    if any(child.type in ITERATES for child in loop.children):
-        return True
-    clause = next((child for child in loop.children if child.type == FOR_CLAUSE_GO), loop)
-    condition = clause.child_by_field_name(CONDITION)
+    condition = loop.child_by_field_name(CONDITION)
     return (
         condition is not None
         and OR.search(node_text(condition)) is None
@@ -84,15 +78,8 @@ def _is_bounded(loop: Node) -> bool:
     )
 
 
-def _needs_no_check(language: str, parameter: str) -> bool:
-    if language == PYTHON and parameter in SELF_PYTHON:
-        return True
-    return language not in SET_ASIDE_WITH_VOID and parameter.startswith(UNUSED_PREFIX)
-
-
 def _checked_names(function: Node, assertions: frozenset[str]) -> set[str]:
-    checks = list(descendants(function, ASSERT_TYPES))
-    checks.extend(call for call, name in calls(function) if unqualified(name) in assertions)
+    checks = [call for call, name in calls(function) if unqualified(name) in assertions]
     tested = (branch.child_by_field_name(CONDITION) for branch in descendants(function, IF_TYPES))
     matched = (match.child_by_field_name("value") for match in descendants(function, MATCH_RUST))
     checks.extend(node for node in (*tested, *matched) if node is not None)
@@ -114,6 +101,7 @@ class PowerOfTenChecker:
         yield from self._loop_bounds(source)
         yield from self._dynamic_calls(source)
         yield from self._parameter_checks(source)
+        yield from self._mutable_statics(source)
 
     def _loop_bounds(self, source: SourceFile) -> Iterator[Finding]:
         super_loops = self.project.settings.allowlists.super_loops
@@ -139,9 +127,23 @@ class PowerOfTenChecker:
         for function, name in functions(source.root):
             checked = _checked_names(function, self.assertions)
             for parameter, parameter_name in parameters(function):
-                if parameter_name in checked or _needs_no_check(source.language, parameter_name):
+                set_aside = source.language == RUST and parameter_name.startswith(UNUSED_PREFIX)
+                if parameter_name in checked or set_aside:
                     continue
                 if self.project.allow.excuses(exempt, name):
                     continue
                 text = f"{name} never checks {parameter_name}"
                 yield source.finding(Check.PARAMETER_CHECKS, start_line(parameter), text)
+
+    def _mutable_statics(self, source: SourceFile) -> Iterator[Finding]:
+        # SafeLint's global_mutation skips Rust
+        for static in descendants(source.root, STATIC_RUST):
+            name = node_text(static.child_by_field_name(NAME))
+            if all(child.type != MUTABLE_RUST for child in static.children) or (
+                self.project.allow.excuses(
+                    self.project.settings.allowlists.globals, f"{source.file.name}:{name}"
+                )
+            ):
+                continue
+            text = f"{name} is a mutable static"
+            yield source.finding(Check.MUTABLE_STATICS, start_line(static), text)

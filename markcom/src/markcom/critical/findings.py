@@ -8,6 +8,8 @@ from markcom.critical.settings import Allowlists, Deviation
 class Check(StrEnum):
     CPPCHECK = "cppcheck"
     SAFELINT = "safelint"
+    INDIRECT_RECURSION = "indirect_recursion"
+    MUTABLE_STATICS = "mutable_statics"
     LOOP_BOUNDS = "loop_bounds"
     DYNAMIC_CALLS = "dynamic_calls"
     BANNED_CALLS = "banned_calls"

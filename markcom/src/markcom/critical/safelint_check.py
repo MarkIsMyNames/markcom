@@ -12,8 +12,6 @@ from markcom.critical.syntax import SourceFile, functions, node_at, node_text, s
 
 MISSING_ASSERTIONS: Final = "missing_assertions"
 GLOBAL_MUTATION: Final = "global_mutation"
-# SafeLint keeps Python's list under the bare key
-PYTHON: Final = "python"
 
 
 class SourceNotCheckedError(RuntimeError): ...
@@ -38,8 +36,7 @@ def _safelint_config(assertions: Mapping[str, frozenset[str]]) -> dict[str, obje
         min_assertions=CONFIG.min_assertions, test_functions_only=False
     )
     for language, names in assertions.items():
-        key = "assertion_calls" if language == PYTHON else f"assertion_calls_{language}"
-        safelint_rules[MISSING_ASSERTIONS][key] = sorted(names)
+        safelint_rules[MISSING_ASSERTIONS][f"assertion_calls_{language}"] = sorted(names)
     return config
 
 

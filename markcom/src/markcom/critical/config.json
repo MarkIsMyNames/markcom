@@ -1,4 +1,5 @@
 {
+  "languages": ["c", "cpp", "rust"],
   "max_function_lines": 60,
   "min_assertions": 2,
   "assertion_names": [
@@ -16,7 +17,6 @@
       "rule 5: assertions": ["missing_assertions"],
       "rule 6: smallest scope": ["interior_mutable_static", "needless_mut"],
       "rule 7: check return values and parameters": [
-        "empty_error_check",
         "null_dereference",
         "result_unwrap_outside_tests",
         "return_value_ignored",
@@ -34,8 +34,7 @@
         "dangerous_mem_ops",
         "restricted_pointers",
         "undocumented_unsafe"
-      ],
-      "rule 10: every analyser's warnings stay on": ["blanket_suppression"]
+      ]
     }
   },
   "c": {

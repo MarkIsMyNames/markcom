@@ -13,7 +13,7 @@ class Allowlists(StrictModel):
 
 
 class Deviation(StrictModel):
-    # a cppcheck id (misra-c2012-8.7) or a SafeLint rule name (side_effects)
+    # a cppcheck id (misra-c2012-8.7), a SafeLint rule name (side_effects) or indirect_recursion
     rule: str
     # glob relative to critical.json's folder
     files: str
@@ -51,6 +51,8 @@ class CRules(StrictModel):
 class CriticalConfig(StrictModel):
     """The rules every project is held to, unlike its own critical.json."""
 
+    # SafeLint's names for them
+    languages: list[str]
     max_function_lines: int
     min_assertions: int
     assertion_names: list[str]

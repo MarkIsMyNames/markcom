@@ -41,7 +41,7 @@ Import from each module, such as `from markcom.runner import run`. The package i
 | `markcom.config` | `BaseAppConfig`, `ExternalModel` | none | Base for an app's `config.json` model, with `log_level`. Every field is required, unknown keys are rejected, and the model is immutable. `ExternalModel` is the base for JSON another program writes, such as an API response: unknown fields are ignored and the parsed model is immutable. | `class AppConfig(BaseAppConfig): poll_sec: int` |
 | `markcom.secrets` | `BaseSecrets`, `NoSecrets` | none | Base for secrets. Each field comes from its upper-case variable: the environment first, then the `.env` beside `config.json`. `NoSecrets` reads none and ignores `.env`. | `class AppSecrets(BaseSecrets): api_token: SecretStr` |
 | `markcom.kconfig` | `render_kconfig_defaults`, `write_kconfig_defaults`, `KconfigNameClashError`, `UnprintableValueError` | none | Turns loaded config and secrets models into ESP-IDF Kconfig defaults, `CONFIG_<prefix><FIELD>=<value>` per field. Nested models flatten with `_`; `int` is written bare, `bool` as `=y` or `# CONFIG_… is not set`, `str`, `SecretStr` and string enums quoted. Leaves out `BaseAppConfig` keys such as `log_level`. Raises `TypeError` for other types `UnprintableValueError` for an unprintable character in a string (never showing the value), and `KconfigNameClashError` for two fields with one name; both are `ValueError`s. The file is written only once every value has passed. | `write_kconfig_defaults(Path("sdkconfig.defaults.local"), "ROCKET_", [config, secrets])` |
-| `markcom.critical` | `check_project` | `critical` | Checks a project against NASA/JPL's Power of Ten rules from a Python test, set by its `critical.json`, in C, C++, Rust, Go, Java, JavaScript, TypeScript, PHP and Python; C also gets MISRA C:2012 and a house style. Returns findings keyed by check, `{}` when clean. See [markcom.critical](#markcomcritical). | `assert check_project(Path(__file__).parent / "critical.json") == {}` |
+| `markcom.critical` | `check_project` | `critical` | Checks a project against NASA/JPL's Power of Ten rules from a Python test, set by its `critical.json`, in C, C++ and Rust; C also gets MISRA C:2012 and a house style. Returns findings keyed by check, `{}` when clean. See [markcom.critical](#markcomcritical). | `assert check_project(Path(__file__).parent / "critical.json") == {}` |
 | `markcom.commands` | `CommandRunner`, `SubprocessRunner`, `BackgroundProcess`, `CommandResult`, `CommandFailedError`, `RunnerFactory` | none | Runs programs from argument lists, never through a shell. Starts only the programs it was built with (else `PermissionError`), finds them on its given environment's `PATH`, and passes the child only that environment. `run` returns the `CompletedProcess` with stdout and stderr and never raises on a non-zero exit; call `check_returncode()` for that, which raises `CommandFailedError` (`subprocess.CalledProcessError`). `CommandResult` and `CommandFailedError` let callers type results and catch failures without importing `subprocess`; `RunnerFactory` types a function that builds a runner for a set of programs. `run_in_background` runs a program for a `with` block, then terminates it, killing it after `stop_timeout`. | `SubprocessRunner(frozenset({"pnpm"}), {"PATH": os.environ["PATH"]}).run(["pnpm", "install", "--frozen-lockfile"])` |
 | `markcom.notifier` | `FreedesktopNotifier`, `Notifier`, `Urgency` | `desktop` | Sends Linux desktop notifications over D-Bus from any thread. `send` returns at once; a failed send is logged, never raised. Give it the app's `.desktop` file ID so KDE Plasma keeps expired notifications in its history. | `FreedesktopNotifier("App", icon, "org.example.App")` |
 | `markcom.tray` | `Tray`, `TrayAction`, `TrayNotifications` | `window` | Tray icon. Left click opens or closes its target; right click shows its actions and Quit. While entered, ERROR log records become notifications for `error_display_sec`, CRITICAL ones stay until dismissed, and each adds to the badge. | `with Tray(app, icon, TrayNotifications(notifier, 8), window, [TrayAction("Sync", sync)]): app.exec()` |
@@ -52,24 +52,23 @@ Import from each module, such as `from markcom.runner import run`. The package i
 
 #### markcom.critical
 
-Each file's ending picks its language, so one project may mix several; `.h` is read as C, so give C++ headers `.hpp`. A glob matching no file, a file in no supported language and a file SafeLint can't read all raise. Inline `nosafe` suppressions still count as findings.
+Each file's ending picks its language, so one project may mix several; `.h` is read as C, so give C++ headers `.hpp`. A glob matching no file, a file in another language and a file SafeLint can't read all raise. Inline `nosafe` suppressions still count as findings.
 
-Every language gets the same general checks:
+All three languages get the same general checks. They cover rules 1 to 9 as far as reading the source allows, so a clean result isn't proof of compliance; rule 10 (all warnings on) is left to your compiler and linters.
 
 | Power of Ten rule | How it is checked |
 |---|---|
-| 1. Simple control flow | `safelint`: no recursion, `goto` or `setjmp`; capped nesting and complexity |
-| 2. Fixed loop bounds | `loop_bounds`: a counting `for` is bounded by `<` or `<=` a number or an UPPERCASE constant, a `for` over a collection counts as bounded, and `while`, `do` and endless loops are findings. Only an endless loop in a function listed in `super_loops` is excused |
-| 3. No heap after start-up | `safelint`: `malloc`'s family, `new` and `delete` in C and C++. Other languages allocate as they run, so only the calls listed in `dynamic_calls` are findings (`dynamic_calls`) |
+| 1. Simple control flow | `safelint`: no function calling itself, `goto` or `setjmp`; capped nesting and complexity. `indirect_recursion`: no recursion through other functions, across all of `sources`. It can't follow calls inside Rust macros, through function pointers, or to a method whose name several types share (`x.next()`) |
+| 2. Fixed loop bounds | `loop_bounds`: a counting `for` is bounded by `<` or `<=` a number or an UPPERCASE constant, a `for` over a collection counts as bounded, and `while`, `do` and endless loops are findings. Only an endless loop in a function listed in `super_loops` is excused. A loop body that changes its own counter isn't caught |
+| 3. No heap after start-up | `safelint`: `malloc`'s family, `new` and `delete` in C and C++. `dynamic_calls`: the calls the project lists, which is the only heap check in Rust |
 | 4. Short functions | `safelint`: at most 60 lines |
 | 5. Assertions | `safelint`: at least 2 in every function |
-| 6. Smallest scope | `safelint`: no mutable globals; in Rust, no needless `mut` |
-| 7. Check return values and parameters | `parameter_checks`: every parameter appears in an assertion, an `if` or a Rust `match`, or is set aside with `(void)name` in C and C++ or a leading `_` elsewhere. `safelint`: ignored results of the calls it knows, and unwrapped or swallowed errors. It can't see every return type, so also turn on the compiler's or linter's own check (Rust's `must_use`, Go's errcheck) |
-| 8. Simple preprocessor | `safelint`: no conditional compilation or complex macros in C and C++, and no `eval` or its like elsewhere |
+| 6. Smallest scope | `safelint`: no mutable globals in C and C++, no needless `mut` in Rust. `mutable_statics`: no `static mut` in Rust |
+| 7. Check return values and parameters | `parameter_checks`: every parameter appears in an assertion, an `if` or a Rust `match`, or is set aside with `(void)name` in C and C++ or a leading `_` in Rust. `safelint`: ignored results of the calls it knows, and unwrapped or swallowed errors. It can't see every return type, so also turn on the compiler's own check (`[[nodiscard]]`, Rust's `must_use`) |
+| 8. Simple preprocessor | `safelint`: no conditional compilation or complex macros in C and C++ |
 | 9. Restricted pointers | `safelint`: one level of pointers and no function pointers in C and C++, no dangerous casts in C++, no undocumented `unsafe` in Rust |
-| 10. All warnings on | `safelint`: no blanket suppressions of other analysers. Run the compiler and linters with warnings as errors yourself |
 
-`safelint` also reports parse errors and SafeLint's side-effect rules, and `stale_allowlist` and `stale_deviation` report entries that excuse nothing. `assert`, `assert_eq`, `assert_ne` and their `debug_` forms count as assertions, plus the project's `assertion_names`; Go has none built in, so name your own.
+`safelint` also reports parse errors and SafeLint's side-effect rules, and `stale_allowlist` and `stale_deviation` report entries that excuse nothing. `assert`, `assert_eq`, `assert_ne` and their `debug_` forms count as assertions, plus the project's `assertion_names`.
 
 C's extras, in `critical/c`:
 
@@ -79,7 +78,7 @@ C's extras, in `critical/c`:
 - `pointers`: no casts to double or function pointers, and no function addresses outside `callbacks`.
 - Assertions are only `CHECK` and the project's `assertion_names`. The one function-like macro allowed is `#define CHECK(cond) ((cond) ? (void)0 : check_failed(__FILE__, __LINE__))` in `safe_assert.h`.
 
-To give another language extras, add a package beside `critical/c` with a `LanguageExtras` subclass and add an instance to `extras` in `check_project`.
+To give another language extras, add a package beside `critical/c` with a `LanguageExtras` subclass and add an instance to `extras` in `check_project`; a new language also goes in `languages` in `critical/config.json`.
 
 #### critical.json
 
@@ -93,7 +92,7 @@ Every key is required, except that only C needs `compile_commands`. Globs, and t
 | `dynamic_calls` | Library calls that allocate when they create an object, such as FreeRTOS's `xTaskCreate` or Rust's `Vec::new`, banned everywhere |
 | `assertion_names` | Assertions counted besides the built-in ones, such as FreeRTOS's `configASSERT` |
 | `allowlists` | `super_loops`, `callbacks` (functions whose address may be taken) and `assertion_exempt` as function names; `globals` as `file:name`. An entry that excuses no finding is reported under `stale_allowlist` |
-| `deviations` | MISRA-style deviation records: each has a `rule` (a cppcheck id such as `misra-c2012-8.7`, or a SafeLint rule such as `side_effects`), a `files` glob and the `reason`. cppcheck and SafeLint findings it covers are dropped; one that covers nothing is reported under `stale_deviation` |
+| `deviations` | MISRA-style deviation records: each has a `rule` (a cppcheck id such as `misra-c2012-8.7`, a SafeLint rule such as `side_effects`, or `indirect_recursion`, which goes by the file its finding names), a `files` glob and the `reason`. Findings it covers are dropped; one that covers nothing is reported under `stale_deviation` |
 
 ### markcom-c
 

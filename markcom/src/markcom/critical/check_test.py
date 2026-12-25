@@ -58,9 +58,10 @@ def write_settings(project, **changes):
     (project / "critical.json").write_text(json.dumps({**settings, **changes}), encoding="utf-8")
 
 
-def test_sources_of_an_unsupported_language_raise(project):
-    (project / "src" / "notes.txt").write_text("x\n", encoding="utf-8")
-    write_settings(project, sources=["src/*.txt"])
+@pytest.mark.parametrize("name", ["notes.txt", "tool.py", "main.go"])
+def test_sources_of_an_unsupported_language_raise(project, name):
+    (project / "src" / name).write_text("x = 1\n", encoding="utf-8")
+    write_settings(project, sources=[f"src/{name}"])
     with pytest.raises(UnsupportedLanguageError):
         check_project(project / "critical.json")
 
@@ -81,8 +82,8 @@ def test_one_project_may_mix_languages(project):
 
 
 def test_files_safelint_cannot_read_raise(project):
-    (project / "src" / "huge.py").write_text("x = 1\n" * 1_000_000, encoding="utf-8")
-    write_settings(project, sources=["src/*.py"])
+    (project / "src" / "huge.rs").write_text("// x\n" * 1_300_000, encoding="utf-8")
+    write_settings(project, sources=["src/*.rs"])
     with pytest.raises(SourceNotCheckedError):
         check_project(project / "critical.json")
 
@@ -90,8 +91,10 @@ def test_files_safelint_cannot_read_raise(project):
 @pytest.mark.parametrize("folder", ["build", "tests"])
 def test_no_folder_is_skipped(project, folder):
     (project / folder).mkdir()
-    (project / folder / "bad.py").write_text("def f():\n" + "    g()\n" * 61, encoding="utf-8")
-    write_settings(project, sources=[f"{folder}/*.py"])
+    (project / folder / "bad.rs").write_text(
+        "fn f() {\n" + "    g();\n" * 61 + "}\n", encoding="utf-8"
+    )
+    write_settings(project, sources=[f"{folder}/*.rs"])
     found = check_project(project / "critical.json")["safelint"]
     assert any("function_length" in finding for finding in found)
 

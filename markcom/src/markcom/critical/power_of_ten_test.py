@@ -7,18 +7,6 @@ from markcom.critical.samples_test import make_project, make_settings
 ALLOWLISTS = {"super_loops": ["serve"], "callbacks": [], "assertion_exempt": [], "globals": []}
 
 CLEAN = {
-    "clean.py": """\
-LIMIT = 4
-
-
-def total(values: list[int], scale: int) -> int:
-    assert len(values) < LIMIT
-    assert scale > 0
-    result = 0
-    for value in values:
-        result += value * scale
-    return result
-""",
     "clean.rs": """\
 const LIMIT: u32 = 4;
 
@@ -43,76 +31,6 @@ int total(int count, int scale) {
     result += i * scale;
   }
   return result;
-}
-""",
-    "clean.go": """\
-package clean
-
-const LIMIT = 4
-
-func total(count int, scale int) int {
-	check(count < LIMIT)
-	check(scale > 0)
-	result := 0
-	for i := 0; i < LIMIT; i++ {
-		result += i * scale
-	}
-	return result
-}
-""",
-    "Clean.java": """\
-class Clean {
-  static final int LIMIT = 4;
-
-  static int total(int count, int scale) {
-    assert count < LIMIT;
-    assert scale > 0;
-    int result = 0;
-    for (int i = 0; i < Clean.LIMIT; i++) {
-      result += i * scale;
-    }
-    return result;
-  }
-}
-""",
-    "clean.js": """\
-const LIMIT = 4;
-
-function total(count, scale) {
-  console.assert(count < LIMIT);
-  console.assert(scale > 0);
-  let result = 0;
-  for (let i = 0; i < LIMIT; i++) {
-    result += i * scale;
-  }
-  return result;
-}
-""",
-    "clean.ts": """\
-const LIMIT = 4;
-
-const total = (count: number, scale: number): number => {
-  console.assert(count < LIMIT);
-  console.assert(scale > 0);
-  let result = 0;
-  for (let i = 0; i < LIMIT; i++) {
-    result += i * scale;
-  }
-  return result;
-};
-""",
-    "clean.php": """\
-<?php
-const LIMIT = 4;
-
-function total(int $count, int $scale): int {
-  check($count < LIMIT);
-  check($scale > 0);
-  $result = 0;
-  for ($i = 0; $i < LIMIT; $i++) {
-    $result += $i * $scale;
-  }
-  return $result;
 }
 """,
 }
@@ -142,24 +60,11 @@ def test_clean_code_has_no_findings(tmp_path, name):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "def f(n):\n    while n > 0:\n        n -= 1\n"),
-        ("a.py", "while True:\n    pass\n"),
         ("a.rs", "fn f(mut n: u32) { while n > 0 { n -= 1; } }"),
         ("a.rs", "fn f() { loop { break; } }"),
         ("a.rs", "fn f() { for i in 0.. { g(i); } }"),
         ("a.cpp", "void f(int n) { for (int i = 0; i < n; ++i) {} }"),
         ("a.cpp", "void f(int n) { do { --n; } while (n > 0); }"),
-        ("a.go", "package a\nfunc f(n int) { for i := 0; i < n; i++ {} }"),
-        ("a.go", "package a\nfunc f(n int) { for n > 0 { n-- } }"),
-        ("a.go", "package a\nfunc f() { for {} }"),
-        ("a.go", "package a\nfunc f(n int) { for n < 4 { g() } }"),
-        ("A.java", "class A { void f(int n) { for (int i = 0; i < n; i++) {} } }"),
-        ("A.java", "class A { void f(int n) { while (n > 0) { n--; } } }"),
-        ("a.js", "function f(n) { for (let i = 0; i < n; i++) {} }"),
-        ("a.js", "function f(n) { for (let i = 0; i < 4 || n; i++) {} }"),
-        ("a.ts", "const f = (n: number) => { while (n > 0) { n--; } };"),
-        ("a.php", "<?php function f($n) { for ($i = 0; $i < $n; $i++) {} }"),
-        ("a.php", "<?php function f($n) { while ($n > 0) { $n--; } }"),
     ],
 )
 def test_loop_bounds_detects_planted(tmp_path, name, source):
@@ -169,13 +74,8 @@ def test_loop_bounds_detects_planted(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "def f():\n    for x in range(4):\n        g(x)\n"),
         ("a.rs", "fn f() { for x in items.iter() { g(x); } }"),
         ("a.cpp", "void f() { for (auto x : items) {} }"),
-        ("a.go", "package a\nfunc f() { for _, x := range items { g(x) } }"),
-        ("A.java", "class A { void f() { for (int x : items) {} } }"),
-        ("a.js", "function f() { for (const x of items) {} }"),
-        ("a.php", "<?php function f() { foreach ($items as $x) {} }"),
     ],
 )
 def test_loop_bounds_passes_loops_over_a_collection(tmp_path, name, source):
@@ -185,14 +85,9 @@ def test_loop_bounds_passes_loops_over_a_collection(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "def serve():\n    while True:\n        step()\n"),
         ("a.rs", "fn serve() { loop { step(); } }"),
         ("a.rs", "fn serve() { 'run: loop { step(); } }"),
         ("a.cpp", "void Server::serve() { for (;;) { step(); } }"),
-        ("a.go", "package a\nfunc serve() { for { step() } }"),
-        ("A.java", "class A { void serve() { for (;;) { step(); } } }"),
-        ("a.js", "const serve = () => { for (;;) { step(); } };"),
-        ("a.php", "<?php function serve() { for (;;) { step(); } }"),
     ],
 )
 def test_super_loops_may_be_endless(tmp_path, name, source):
@@ -202,9 +97,6 @@ def test_super_loops_may_be_endless(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "def serve(n):\n    while n:\n        step()\n"),
-        ("a.go", "package a\nfunc serve() { for ready { step() } }"),
-        ("a.go", "package a\nfunc serve() { for i := 0; i < n; i++ { step() } }"),
         ("a.rs", "fn serve() { while ready() { step(); } }"),
         ("a.cpp", "void serve() { for (int i = 0;; ++i) { step(); } }"),
     ],
@@ -216,14 +108,11 @@ def test_super_loops_excuse_only_endless_loops(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "def f(x: int, y=1, *rest):\n    assert x\n    assert y\n"),
         ("a.rs", "fn f(x: u32) -> u32 { x }"),
         ("a.cpp", "int f(const std::string &x) { return x.size(); }"),
-        ("a.go", "package a\nfunc f(x, y int) int { check(x > 0); return x + y }"),
-        ("A.java", "class A { int f(int x) { return x; } }"),
-        ("a.js", "function f({ x, y }) { check(x); return x + y; }"),
-        ("a.ts", "const f = (x: number) => { return x; };"),
-        ("a.php", "<?php function f(int $x) { return $x; }"),
+        ("a.cpp", "int &A::f(int &x) { return x; }"),
+        ("a.cpp", "void (*f(int x))(int y) { return g; }"),
+        ("a.rs", "fn f((x, y): (u8, u8)) { if x > 0 { g(); } }"),
     ],
 )
 def test_parameter_checks_detects_planted(tmp_path, name, source):
@@ -233,13 +122,10 @@ def test_parameter_checks_detects_planted(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source"),
     [
-        ("a.py", "class A:\n    def f(self, x):\n        if x:\n            g()\n"),
         ("a.rs", "impl A { fn f(&self, x: Option<u8>) { if let Some(y) = x { g(y); } } }"),
         ("a.rs", "fn f(x: Mode, _unused: u8) { match x { Mode::On => g(), Mode::Off => h() } }"),
         ("a.cpp", "void f(int x) { (void)x; }"),
-        ("a.go", "package a\nfunc f(x, y int) { if x > y { g() } }"),
-        ("A.java", "class A { void f(int x) { assert x > 0 : x; } }"),
-        ("a.php", "<?php function f(int $x) { if ($x > 0) { g(); } }"),
+        ("a.cpp", "void f(int, std::array<int, N>) {}"),
     ],
 )
 def test_parameter_checks_passes_checked_parameters(tmp_path, name, source):
@@ -249,15 +135,10 @@ def test_parameter_checks_passes_checked_parameters(tmp_path, name, source):
 @pytest.mark.parametrize(
     ("name", "source", "banned"),
     [
-        ("a.py", "def f():\n    pool.take()\n", "take"),
         ("a.rs", "fn f() { let v = Vec::new(); }", "Vec::new"),
         ("a.rs", "fn f() { let v = std::vec::Vec::new(); }", "Vec::new"),
         ("a.rs", "fn f() { let v = vec![0; 4]; }", "vec"),
         ("a.cpp", "void f() { auto p = std::make_unique<int>(4); }", "make_unique<int>"),
-        ("a.go", "package a\nfunc f() { x := make([]int, 4) }", "make"),
-        ("A.java", "class A { void f() { new Buffer(4); } }", "Buffer"),
-        ("a.js", "function f() { new Pool(4); }", "Pool"),
-        ("a.php", "<?php function f() { new Pool(4); }", "Pool"),
     ],
 )
 def test_dynamic_calls_detects_planted(tmp_path, name, source, banned):
@@ -286,26 +167,105 @@ def test_every_language_caps_function_length(tmp_path, name):
 @pytest.mark.parametrize(
     ("name", "source", "rule"),
     [
-        ("a.py", "def f():\n    f()\n", "no_recursion"),
         ("a.rs", "fn f() { f(); }", "no_recursion"),
         ("a.cpp", "void f() { f(); }", "no_recursion"),
-        ("a.go", "package a\nfunc f() { f() }", "no_recursion"),
-        ("A.java", "class A { void f() { f(); } }", "no_recursion"),
-        ("a.js", "function f() { f(); }", "no_recursion"),
-        ("a.ts", "function f(): void { f(); }", "no_recursion"),
-        ("a.php", "<?php function f() { f(); }", "no_recursion"),
         ("a.cpp", "void f() { int *p = new int(4); }", "raw_new_delete"),
         ("a.cpp", "void f() { auto p = reinterpret_cast<int *>(q); }", "dangerous_casts"),
         ("a.cpp", "#if DEBUG\n#endif\n", "conditional_compilation"),
         ("a.cpp", "int counter;\n", "global_mutation"),
         ("a.rs", "fn f() { g().unwrap(); }", "result_unwrap_outside_tests"),
         ("a.rs", "fn f() { unsafe { g(); } }", "undocumented_unsafe"),
-        ("a.py", "def f():\n    eval('1')\n", "dynamic_code_execution"),
     ],
 )
 def test_safelint_reports_power_of_ten_rules(tmp_path, name, source, rule):
     assert rule in safelint_rules(findings(tmp_path, name, source))
 
 
-def test_unparsable_source_is_a_finding(tmp_path):
-    assert "parse" in safelint_rules(findings(tmp_path, "a.rs", "fn f( {"))
+@pytest.mark.parametrize(
+    ("name", "source"),
+    [
+        ("a.c", "void g(void) { f(); } void f(void) { g(); }"),
+        ("a.c", "void f(void) { g(); } void g(void) { h(); } void h(void) { f(); }"),
+        ("a.cpp", "void g() { f<int>(); } template <class T> void f() { g(); }"),
+        ("a.cpp", "class A { void f() { this->g(); } void g() { f(); } };"),
+        ("a.cpp", "void A::f() { b->g(); } void B::g() { A::f(); }"),
+        ("a.cpp", "class A : B { void f() { g(); } }; class B { void g() { a.f(); } };"),
+        ("a.cpp", "int &f() { return g(); } int &g() { return f(); }"),
+        ("a.rs", "fn f() { g(); } fn g() { f(); }"),
+        ("a.rs", "fn f() { g::<u8>(); } fn g<T>() { crate::f(); }"),
+        ("a.rs", "impl A { fn f(&self) { self.g(); } fn g(&self) { Self::f(self); } }"),
+        (
+            "a.rs",
+            "impl<T> A<T> { fn f(b: B) { b.pool().g(); } } impl B { fn g() { A::<u8>::f(); } }",
+        ),
+        ("a.rs", "trait T { fn f(&self) { self.g(); } fn g(&self) { self.f(); } }"),
+    ],
+)
+def test_indirect_recursion_detects_planted(tmp_path, name, source):
+    assert findings(tmp_path, name, source)["indirect_recursion"] != []
+
+
+@pytest.mark.parametrize(
+    ("name", "source"),
+    [
+        ("a.c", "void f(void) { g(); h(); } void g(void) { h(); } void h(void) {}"),
+        ("a.rs", "impl A { fn new() { B::make(); } } impl B { fn make() { Vec::new(); } }"),
+        (
+            "a.rs",
+            "impl A { fn new() { B::make(); } } impl B { fn make() { B::new(); } fn new() {} }",
+        ),
+        ("a.rs", "impl A { fn f() { x.f(); } } impl B { fn f() { x.f(); } }"),
+        ("a.rs", "fn take() { pool.give(); } impl P { fn give(&self) { self.list.take(); } }"),
+    ],
+)
+def test_indirect_recursion_passes_calls_without_a_cycle(tmp_path, name, source):
+    assert findings(tmp_path, name, source)["indirect_recursion"] == []
+
+
+def test_indirect_recursion_reports_every_cycle(tmp_path):
+    source = "fn a() { b(); } fn b() { a(); } fn c() { d(); } fn d() { c(); }"
+    assert len(findings(tmp_path, "a.rs", source)["indirect_recursion"]) == 2
+
+
+def recursion_between(tmp_path, first, second):
+    (tmp_path / "a.c").write_text(first, encoding="utf-8")
+    (tmp_path / "b.c").write_text(second, encoding="utf-8")
+    project = make_project(tmp_path, make_settings(allowlists=ALLOWLISTS))
+    found = check_files([tmp_path / "a.c", tmp_path / "b.c"], project, [])
+    return [finding for finding in found if finding.check == Check.INDIRECT_RECURSION]
+
+
+def test_indirect_recursion_crosses_files(tmp_path):
+    assert recursion_between(tmp_path, "void f(void) { g(); }", "void g(void) { f(); }") != []
+
+
+def test_a_static_function_hides_another_files(tmp_path):
+    first = "static void init(void) { g(); }"
+    second = "static void init(void) {} void g(void) { init(); }"
+    assert recursion_between(tmp_path, first, second) == []
+
+
+def test_a_deviation_excuses_indirect_recursion(tmp_path):
+    source = "fn f() { g(); } fn g() { f(); }"
+    deviation = {"rule": "indirect_recursion", "files": "a.rs", "reason": "planted"}
+    result = findings(tmp_path, "a.rs", source, deviations=[deviation])
+    assert result["indirect_recursion"] == []
+
+
+def test_mutable_statics_detects_planted(tmp_path):
+    assert findings(tmp_path, "a.rs", "static mut COUNT: u32 = 0;")["mutable_statics"] != []
+
+
+def test_mutable_statics_passes_constants(tmp_path):
+    assert findings(tmp_path, "a.rs", "static LIMIT: u32 = 4;")["mutable_statics"] == []
+
+
+def test_mutable_statics_may_be_allowlisted(tmp_path):
+    lists = {**ALLOWLISTS, "globals": ["a.rs:COUNT"]}
+    result = findings(tmp_path, "a.rs", "static mut COUNT: u32 = 0;", allowlists=lists)
+    assert result["mutable_statics"] == []
+
+
+@pytest.mark.parametrize(("name", "source"), [("a.rs", "fn f( {"), ("a.c", "int f {} }")])
+def test_unparsable_source_is_a_finding(tmp_path, name, source):
+    assert "parse" in safelint_rules(findings(tmp_path, name, source))
