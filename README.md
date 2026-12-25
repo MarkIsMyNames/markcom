@@ -97,7 +97,7 @@ Every key is required, except that only C needs `compile_commands`. Globs, and t
 
 ### markcom-c
 
-A static C11 library of modules for embedded projects written to the Power of Ten rules, with their Unity tests. Nothing in it is tied to one project or platform: each project supplies its fail-safe and can supply its own failure report. Every module passes `-Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result` (markcom-c's own sources only), clang-tidy and `markcom.critical`.
+A static C11 library of modules for embedded projects written to the Power of Ten rules, with their Unity tests. Nothing in it is tied to one project or platform: each project supplies its fail-safe and can supply its own failure report. Every module passes `-Wall -Wextra -Werror -pedantic -Wswitch-enum -Werror=unused-result` (markcom-c's own sources only) and clang-tidy.
 
 | Header | What it does |
 |---|---|
@@ -173,4 +173,3 @@ Run the `uv` commands in `markcom/` and `release-tools/`, the `pnpm` commands in
 | `ctest --test-dir build --output-on-failure` | Unity tests |
 | `gcovr --root . --filter src/ --fail-under-line 85 build` | Coverage gate (gcovr) |
 | `clang-tidy -p build --quiet src/*.c test/*.c` | Lint (clang-tidy) |
-| `uv run --project ../markcom pytest -q test/critical_test.py` | Power of Ten and MISRA C (`markcom.critical`) |

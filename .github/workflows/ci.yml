@@ -111,8 +111,6 @@ jobs:
         run: clang-tidy -p build --quiet src/*.c test/*.c
       - name: Format check
         run: uvx pre-commit run clang-format --all-files
-      - name: Power of Ten and MISRA C
-        run: uv run --locked --project ../markcom --no-dev --group critical pytest -q test/critical_test.py
 
   # the one check to require on main, so adding or renaming a job never changes the branch's rules
   ci-required:

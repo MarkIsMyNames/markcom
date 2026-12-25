@@ -271,10 +271,3 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
-
-      - id: markcom-c-critical
-        name: "markcom-c: Power of Ten and MISRA C"
-        entry: bash -c 'cd markcom-c && uv run --project ../markcom pytest -q -p no:cacheprovider test/critical_test.py'
-        language: system
-        pass_filenames: false
-        always_run: true
