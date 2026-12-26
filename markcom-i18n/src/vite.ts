@@ -186,32 +186,45 @@ const UNMATCHED_LANG: string = 'x-default';
 
 export type SitemapOptions<Lang extends string, Locale extends LocaleRecord> = {
   locales: LocaleSet<Lang, Locale>;
-  /** The site's origin, such as `https://example.com`. */
+  /** The address of the site's root path, without a final slash, such as `https://example.com`. */
   siteUrl: string;
   /** Each page's path after the language: `''` for the front page, `/about` for `/<lang>/about`. */
   pagePaths: readonly string[];
 };
+
+function failOnBadAddresses(siteUrl: string, pagePaths: readonly string[]): void {
+  if (siteUrl.endsWith('/')) {
+    throw new Error(`Sitemap site URL ends with a slash: ${siteUrl}`);
+  }
+  const badPath: string | undefined = pagePaths.find(
+    (pagePath: string): boolean => pagePath !== '' && !pagePath.startsWith('/'),
+  );
+  if (badPath !== undefined) {
+    throw new Error(`Sitemap page path does not start with a slash: ${badPath}`);
+  }
+}
 
 /** Writes sitemap.xml with every page in every language, each linked to its other languages. */
 export function sitemapPlugin<Lang extends string, Locale extends LocaleRecord>(
   options: SitemapOptions<Lang, Locale>,
 ): Plugin {
   const { locales, siteUrl, pagePaths }: SitemapOptions<Lang, Locale> = options;
+  failOnBadAddresses(siteUrl, pagePaths);
   return {
     name: SITEMAP_PLUGIN_NAME,
     apply: 'build',
     async generateBundle(): Promise<void> {
-      const sitemap: SitemapStream = new SitemapStream({ hostname: siteUrl });
+      const sitemap: SitemapStream = new SitemapStream();
       for (const pagePath of pagePaths) {
         const links: { lang: string; url: string }[] = [
           ...locales.langs.map((lang: Lang): { lang: string; url: string } => ({
             lang,
-            url: `/${lang}${pagePath}`,
+            url: `${siteUrl}/${lang}${pagePath}`,
           })),
-          { lang: UNMATCHED_LANG, url: `/${locales.defaultLang}${pagePath}` },
+          { lang: UNMATCHED_LANG, url: `${siteUrl}/${locales.defaultLang}${pagePath}` },
         ];
         for (const lang of locales.langs) {
-          sitemap.write({ url: `/${lang}${pagePath}`, links });
+          sitemap.write({ url: `${siteUrl}/${lang}${pagePath}`, links });
         }
       }
       sitemap.end();

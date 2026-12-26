@@ -30,6 +30,28 @@ describe('createVercelConfig', () => {
     ).toMatchObject([{ destination: '/index.html' }]);
   });
 
+  it('refuses a backend URL with a final slash', () => {
+    expect(() =>
+      createVercelConfig({ outputDirectory: 'dist', backendUrl: `${BACKEND_URL}/` }),
+    ).toThrow(Error);
+  });
+
+  it('allows scripts and styles only from the site itself', () => {
+    const { headers } = createVercelConfig({ outputDirectory: 'dist', backendUrl: null });
+    const policy = headers
+      .flatMap((rule) => rule.headers)
+      .find(({ key }) => key === 'Content-Security-Policy')
+      ?.value.split('; ');
+    expect(policy).toEqual(expect.arrayContaining(["script-src 'self'", "style-src 'self'"]));
+  });
+
+  it('lets browsers keep built assets for good', () => {
+    const { headers } = createVercelConfig({ outputDirectory: 'dist', backendUrl: null });
+    expect(headers.find(({ source }) => source === '/assets/(.*)')?.headers).toEqual([
+      { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+    ]);
+  });
+
   it.each(['Content-Security-Policy', 'Strict-Transport-Security', 'X-Content-Type-Options'])(
     'sends %s with every page',
     (key: string) => {

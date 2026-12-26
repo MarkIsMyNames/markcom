@@ -25,7 +25,7 @@ const SECURITY_HEADERS: ReadonlyMap<string, string> = new Map([
 export type VercelOptions = {
   /** The folder `vite build` writes to. */
   outputDirectory: string;
-  /** The backend that `/api` is forwarded to, or null for a site without one. */
+  /** The backend `/api` is forwarded to, without a final slash; null for a site without one. */
   backendUrl: string | null;
 };
 
@@ -43,6 +43,9 @@ export type VercelSettings = {
 /** Vercel settings for a single-page site: security headers, asset caching and page rewrites. */
 export function createVercelConfig(options: VercelOptions): VercelSettings {
   const { outputDirectory, backendUrl }: VercelOptions = options;
+  if (backendUrl?.endsWith('/')) {
+    throw new Error(`Backend URL ends with a slash: ${backendUrl}`);
+  }
   return {
     framework: 'vite',
     outputDirectory,

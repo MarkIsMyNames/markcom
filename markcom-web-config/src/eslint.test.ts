@@ -54,6 +54,12 @@ describe('createEslintConfig', () => {
       rule: 'testing-library/prefer-screen-queries',
     },
     {
+      name: 'an unawaited wait in a hook test',
+      code: "import { waitFor } from '@testing-library/react';\nwaitFor(() => {\n  expect(1).toBe(1);\n});\n",
+      file: 'src/vitest.test.ts',
+      rule: 'testing-library/await-async-utils',
+    },
+    {
       name: 'a checked attribute read by hand',
       code: "import { screen } from '@testing-library/react';\nexpect(screen.getByRole('button')).toHaveProperty('disabled', true);\n",
       file: 'src/sample.test.tsx',

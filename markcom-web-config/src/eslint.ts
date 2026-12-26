@@ -38,7 +38,6 @@ function toFlatConfigs(value: unknown, name: string): Linter.Config[] {
 const SOURCE: string[] = ['**/*.{ts,tsx}'];
 const TESTS: string[] = ['**/*.test.{ts,tsx}', '**/*.stories.tsx', 'e2e/**', 'visual/**'];
 const UNIT_TESTS: string[] = ['**/*.test.{ts,tsx}'];
-const COMPONENT_TESTS: string[] = ['**/*.test.tsx'];
 const BROWSER_TESTS: string[] = ['e2e/**/*.spec.ts', 'visual/**/*.spec.ts'];
 const VALUE_HOMES: string[] = ['src/config.ts', 'src/styles/tokens.ts', '*.config.ts'];
 const IGNORED: string[] = [
@@ -218,18 +217,13 @@ export function createEslintConfig(options: EslintOptions): Linter.Config[] {
     },
     {
       files: UNIT_TESTS,
-      extends: toFlatConfigs(vitest.configs.recommended, 'vitest recommended'),
-      rules: {
-        'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expectTypeOf'] }],
-      },
-    },
-    {
-      files: COMPONENT_TESTS,
       extends: [
+        ...toFlatConfigs(vitest.configs.recommended, 'vitest recommended'),
         ...toFlatConfigs(testingLibrary.configs['flat/react'], 'testing-library flat/react'),
         ...toFlatConfigs(jestDom.configs['flat/recommended'], 'jest-dom flat/recommended'),
       ],
       rules: {
+        'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expectTypeOf'] }],
         // House pattern: a renderHome() helper returns userEvent.setup(), not a render result.
         'testing-library/render-result-naming-convention': 'off',
       },

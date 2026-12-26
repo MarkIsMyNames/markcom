@@ -82,7 +82,10 @@ describe('localeHtmlPlugin', () => {
 });
 
 describe('sitemapPlugin', () => {
-  async function buildSitemap(pagePaths: string[]): Promise<string> {
+  async function buildSitemap(
+    pagePaths: string[],
+    siteUrl = 'https://example.com',
+  ): Promise<string> {
     const output = (await build({
       configFile: false,
       logLevel: 'silent',
@@ -93,7 +96,7 @@ describe('sitemapPlugin', () => {
           resolveId: (id: string) => (id === 'virtual:entry' ? id : null),
           load: (id: string) => (id === 'virtual:entry' ? 'export {}' : null),
         },
-        sitemapPlugin({ locales, siteUrl: 'https://example.com', pagePaths }),
+        sitemapPlugin({ locales, siteUrl, pagePaths }),
       ],
     })) as Rolldown.RolldownOutput;
     const file = output.output.find(({ fileName }) => fileName === 'sitemap.xml');
@@ -108,6 +111,19 @@ describe('sitemapPlugin', () => {
       'https://example.com/en/about',
       'https://example.com/ga/about',
     ]);
+  });
+
+  it('keeps the path of a site that is not at its domain root', async () => {
+    expect(await buildSitemap([''], 'https://example.com/site')).toContain(
+      '<loc>https://example.com/site/en</loc>',
+    );
+  });
+
+  it.each([
+    { name: 'a page path without a first slash', siteUrl: 'https://example.com', path: 'about' },
+    { name: 'a site URL with a final slash', siteUrl: 'https://example.com/', path: '/about' },
+  ])('refuses $name', ({ siteUrl, path }) => {
+    expect(() => sitemapPlugin({ locales, siteUrl, pagePaths: [path] })).toThrow(Error);
   });
 
   it('links a page to its other languages, and unmatched visitors to the default one', async () => {
