@@ -51,8 +51,6 @@ build-backend = "hatchling.build"
 
 [tool.uv]
 exclude-newer = "7 days"
-# every orjson release has PYSEC-2026-4403..4406 with no fix; NiceGUI falls back to the json module without it
-override-dependencies = ["orjson; sys_platform == 'never'"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/markcom"]
