@@ -181,6 +181,13 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: markcom-web-config-package
+        name: "markcom-web-config: npm package check"
+        entry: bash -c 'cd markcom-web-config && pnpm run check:package'
+        language: system
+        pass_filenames: false
+        always_run: true
+
       - id: markcom-web-config-audit
         name: "markcom-web-config: Dependency audit"
         entry: bash -c 'cd markcom-web-config && pnpm run audit'
@@ -219,6 +226,13 @@ repos:
       - id: markcom-i18n-build
         name: "markcom-i18n: Build"
         entry: bash -c 'cd markcom-i18n && pnpm run build'
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: markcom-i18n-package
+        name: "markcom-i18n: npm package check"
+        entry: bash -c 'cd markcom-i18n && pnpm run check:package'
         language: system
         pass_filenames: false
         always_run: true

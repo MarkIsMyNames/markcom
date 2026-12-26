@@ -1,2 +1,5 @@
 # only versions published at least 7 days ago, so a bad release has time to be pulled
 minimumReleaseAge: 10080
+# esbuild's postinstall only re-checks the binary its platform package ships
+allowBuilds:
+  esbuild: false

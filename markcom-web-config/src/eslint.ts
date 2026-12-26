@@ -1,13 +1,17 @@
 import js from '@eslint/js';
+import vitest from '@vitest/eslint-plugin';
 import eslintReact from '@eslint-react/eslint-plugin';
 import prettierConfig from 'eslint-config-prettier';
 import i18next from 'eslint-plugin-i18next';
+import jestDom from 'eslint-plugin-jest-dom';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
+import playwright from 'eslint-plugin-playwright';
 import reactHooks from 'eslint-plugin-react-hooks';
 import security from 'eslint-plugin-security';
 import noUnneededEffects from 'eslint-plugin-react-you-might-not-need-an-effect';
 import sonarjs from 'eslint-plugin-sonarjs';
 import storybook from 'eslint-plugin-storybook';
+import testingLibrary from 'eslint-plugin-testing-library';
 import type { Linter } from 'eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
@@ -33,6 +37,8 @@ function toFlatConfigs(value: unknown, name: string): Linter.Config[] {
 
 const SOURCE: string[] = ['**/*.{ts,tsx}'];
 const TESTS: string[] = ['**/*.test.{ts,tsx}', '**/*.stories.tsx', 'e2e/**', 'visual/**'];
+const UNIT_TESTS: string[] = ['**/*.test.{ts,tsx}'];
+const BROWSER_TESTS: string[] = ['e2e/**/*.spec.ts', 'visual/**/*.spec.ts'];
 const VALUE_HOMES: string[] = ['src/config.ts', 'src/styles/tokens.ts', '*.config.ts'];
 const IGNORED: string[] = [
   'build',
@@ -87,14 +93,6 @@ const RAW_VALUES: RestrictedSyntax[] = [
     selector: String.raw`Literal[value=/(^|\s)-?\d*\.?\d+(px|rem|em|ms)(\s|$)/]`,
     message: 'Sizes, spacing and durations live in src/styles/tokens.ts; use theme.*.',
   },
-  {
-    selector: 'TSNeverKeyword',
-    message: 'Do not write never; model the impossible case with a narrower type.',
-  },
-  {
-    selector: 'CallExpression[callee.name="useEffect"] > ArrowFunctionExpression[async=true]',
-    message: 'Never fetch or run async work in an effect: it belongs in a ViewModel command.',
-  },
 ];
 
 const HOUSE_RULES: Linter.RulesRecord = {
@@ -131,6 +129,7 @@ const HOUSE_RULES: Linter.RulesRecord = {
         Object: 'Use a specific type.',
         '{}': 'Use a specific type.',
         Function: 'Use a specific function signature.',
+        never: 'Model the impossible case with a narrower type.',
       },
     },
   ],
@@ -208,6 +207,23 @@ export function createEslintConfig(options: EslintOptions): Linter.Config[] {
         // Shared suites (describeLocaleSet, describeLanguageRouting) register their tests inside a call.
         'sonarjs/no-empty-test-file': 'off',
       },
+    },
+    {
+      files: UNIT_TESTS,
+      extends: [
+        ...toFlatConfigs(vitest.configs.recommended, 'vitest recommended'),
+        ...toFlatConfigs(testingLibrary.configs['flat/react'], 'testing-library flat/react'),
+        ...toFlatConfigs(jestDom.configs['flat/recommended'], 'jest-dom flat/recommended'),
+      ],
+      rules: {
+        'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expectTypeOf'] }],
+        // House pattern: a renderHome() helper returns userEvent.setup(), not a render result.
+        'testing-library/render-result-naming-convention': 'off',
+      },
+    },
+    {
+      files: BROWSER_TESTS,
+      extends: toFlatConfigs(playwright.configs['flat/recommended'], 'playwright flat/recommended'),
     },
     ...toFlatConfigs(storybook.configs['flat/recommended'], 'storybook flat/recommended'),
     prettierConfig,

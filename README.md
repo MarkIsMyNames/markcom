@@ -92,12 +92,14 @@ Each entry point is a separate import, so a site loads only what it uses. Types 
 
 | Import | Export | What it does | Example |
 |---|---|---|---|
-| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
+| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. Tests also get the Vitest, Testing Library, jest-dom and Playwright rules. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
 | `@markcom/web-config/prettier` | default | Prettier settings. | `"prettier": "@markcom/web-config/prettier"` in `package.json` |
 | `@markcom/web-config/tsconfig.json` | none | Strictest TypeScript settings to extend. | `"extends": "@markcom/web-config/tsconfig.json"` |
 | `@markcom/web-config/vitest` | `coverageGate` | Vitest `test.coverage`: V8 coverage that fails below 85% for lines, branches, functions and statements. | `coverage: coverageGate({ include: ['src/**'], exclude: ['src/**/*.stories.tsx'] })` |
-| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself; `test.only` fails in CI. | `export default createPlaywrightConfig()` |
+| `@markcom/web-config/vitest-projects` | `createVitestProjects` | Vitest `test.projects`: `unit` in jsdom, where `t()` returns keys, and `storybook`, which runs axe on every story in Chromium. The site installs `@markcom/i18n`, `@testing-library/jest-dom`, `jsdom`, `@storybook/addon-vitest` and `@vitest/browser-playwright`. | `projects: createVitestProjects()` |
+| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself, and builds and serves the site too when given `SiteServer.App`, which `e2e` needs along with Vite 8.4 or later; `test.only` fails in CI. | `export default createPlaywrightConfig([SiteServer.Storybook, SiteServer.App])` |
 | `@markcom/web-config/story-screenshots` | `testStoryScreenshots` | Playwright test that screenshots every Storybook story, full page, against its baseline in `visual/__snapshots__`. | `testStoryScreenshots()` in `visual/stories.spec.ts` |
+| `@markcom/web-config/page-accessibility` | `testPageAccessibility` | Playwright tests that fail on any axe violation, one for each page path. Each page needs a `main` element. | `testPageAccessibility(['/en', '/en/about'])` in `e2e/accessibility.spec.ts` |
 | `@markcom/web-config/storybook` | `createStorybookConfig` | Storybook config for `src/**/*.stories.tsx` with the a11y, Vitest and pseudo-states addons, telemetry off and the backgrounds toolbar off. | `export default createStorybookConfig() satisfies StorybookConfig` |
 
 ## Commands
@@ -122,6 +124,7 @@ Run the `uv` commands in `markcom/` and `release-tools/`, the `pnpm` commands in
 | `pnpm run lint` | Lint, with security rules (ESLint) |
 | `pnpm run format:check` | Format check (Prettier) |
 | `pnpm run typecheck` | Type check (tsc) |
+| `pnpm run check:package` | Checks the built npm package's exports and types; run `pnpm run build` first (publint, Are the Types Wrong) |
 | `pnpm run audit` | Dependency audit (pnpm audit) |
 | `cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` | Builds markcom-c and its Unity tests with coverage |
 | `ctest --test-dir build --output-on-failure` | Unity tests |

@@ -4,7 +4,36 @@ import { APP_URL, STORYBOOK_URL } from './config.js';
 
 const SERVER_TIMEOUT_MS: number = 120_000;
 
-export function createPlaywrightConfig(): PlaywrightTestConfig {
+export enum SiteServer {
+  /** The built Storybook, for the `visual` project. */
+  Storybook,
+  /** The site itself, built first, for the `e2e` project. */
+  App,
+}
+
+type WebServer = { command: string; url: string; reuseExistingServer: boolean; timeout: number };
+
+function serve(url: string, preview: string): WebServer {
+  return {
+    command: `${preview} --port ${new URL(url).port} --strictPort`,
+    url,
+    reuseExistingServer: !process.env['CI'],
+    timeout: SERVER_TIMEOUT_MS,
+  };
+}
+
+function webServerFor(server: SiteServer): WebServer {
+  switch (server) {
+    case SiteServer.Storybook:
+      return serve(STORYBOOK_URL, 'pnpm exec vite preview --outDir storybook-static');
+    case SiteServer.App:
+      return serve(APP_URL, 'pnpm run build && pnpm exec vite preview --bypass-lock');
+  }
+}
+
+export function createPlaywrightConfig(
+  servers: readonly SiteServer[] = [SiteServer.Storybook],
+): PlaywrightTestConfig {
   return defineConfig({
     forbidOnly: Boolean(process.env['CI']),
     reporter: [['html', { open: 'never' }]],
@@ -23,11 +52,6 @@ export function createPlaywrightConfig(): PlaywrightTestConfig {
         use: { ...devices['Desktop Chrome'], baseURL: APP_URL },
       },
     ],
-    webServer: {
-      command: `pnpm exec vite preview --outDir storybook-static --port ${new URL(STORYBOOK_URL).port} --strictPort`,
-      url: STORYBOOK_URL,
-      reuseExistingServer: !process.env['CI'],
-      timeout: SERVER_TIMEOUT_MS,
-    },
+    webServer: servers.map(webServerFor),
   });
 }
