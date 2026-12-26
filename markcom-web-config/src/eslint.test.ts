@@ -36,6 +36,16 @@ describe('createEslintConfig', () => {
       code: 'export const x = 0;\n',
       rule: 'no-restricted-syntax',
     },
+    {
+      name: 'a never type',
+      code: 'export type Impossible = never;\n',
+      rule: '@typescript-eslint/no-restricted-types',
+    },
+    {
+      name: 'an async effect',
+      code: "import { useEffect } from 'react';\nexport function useLoad(load: () => Promise<void>): void {\n  useEffect(async (): Promise<void> => {\n    await load();\n  }, [load]);\n}\n",
+      rule: 'react-hooks/exhaustive-deps',
+    },
   ])('reports $name in source', async ({ code, rule }: { code: string; rule: string }) => {
     expect(await ruleIds(code, 'src/eslint.ts')).toContain(rule);
   });

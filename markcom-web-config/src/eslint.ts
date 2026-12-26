@@ -93,14 +93,6 @@ const RAW_VALUES: RestrictedSyntax[] = [
     selector: String.raw`Literal[value=/(^|\s)-?\d*\.?\d+(px|rem|em|ms)(\s|$)/]`,
     message: 'Sizes, spacing and durations live in src/styles/tokens.ts; use theme.*.',
   },
-  {
-    selector: 'TSNeverKeyword',
-    message: 'Do not write never; model the impossible case with a narrower type.',
-  },
-  {
-    selector: 'CallExpression[callee.name="useEffect"] > ArrowFunctionExpression[async=true]',
-    message: 'Never fetch or run async work in an effect: it belongs in a ViewModel command.',
-  },
 ];
 
 const HOUSE_RULES: Linter.RulesRecord = {
@@ -137,6 +129,7 @@ const HOUSE_RULES: Linter.RulesRecord = {
         Object: 'Use a specific type.',
         '{}': 'Use a specific type.',
         Function: 'Use a specific function signature.',
+        never: 'Model the impossible case with a narrower type.',
       },
     },
   ],
