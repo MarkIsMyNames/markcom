@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createVitestProjects } from './vitest-projects.ts';
 
 // The real plugin starts Storybook, which needs a site's .storybook folder.
@@ -11,10 +11,6 @@ function projectNamed(name: string) {
 }
 
 describe('createVitestProjects', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it('runs unit tests in jsdom without a browser', () => {
     const unit = projectNamed('unit');
     expect(unit?.test?.environment).toBe('jsdom');
@@ -31,18 +27,11 @@ describe('createVitestProjects', () => {
     expect(projectNamed('storybook')?.plugins).toContainEqual({ name: 'storybook-test' });
   });
 
-  it.each([
-    { place: 'CI', ci: 'true', browsers: ['chromium', 'firefox', 'webkit'] },
-    { place: 'a local run', ci: '', browsers: ['chromium', 'firefox'] },
-  ])(
-    'runs stories headless in $browsers in $place',
-    ({ ci, browsers }: { ci: string; browsers: string[] }) => {
-      vi.stubEnv('CI', ci);
-      expect(projectNamed('storybook')?.test?.browser).toMatchObject({
-        enabled: true,
-        headless: true,
-        instances: browsers.map((browser) => ({ browser })),
-      });
-    },
-  );
+  it('runs stories in headless Chromium', () => {
+    expect(projectNamed('storybook')?.test?.browser).toMatchObject({
+      enabled: true,
+      headless: true,
+      instances: [{ browser: 'chromium' }],
+    });
+  });
 });

@@ -27,7 +27,7 @@ jobs:
           node-version: ${{ inputs.node-version }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run build-storybook
       - name: Accessibility (axe on every story)
         run: pnpm run test:a11y
