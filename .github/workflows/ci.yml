@@ -128,7 +128,8 @@ jobs:
         run: exit 1
 
   release:
-    if: github.event_name == 'push'
+    # versions-unchanged is skipped on main, and without !cancelled() a skipped job skips every later one
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.ci-required.result == 'success' }}
     needs: ci-required
     uses: ./.github/workflows/release.yml
     permissions:
@@ -137,6 +138,7 @@ jobs:
 
   # publishes any latest tag npm lacks, so next run retries a failed publish
   publish-web-libraries:
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     needs: release
     runs-on: ubuntu-latest
     permissions:
