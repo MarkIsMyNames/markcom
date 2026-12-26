@@ -27,11 +27,11 @@ describe('createVitestProjects', () => {
     expect(projectNamed('storybook')?.plugins).toContainEqual({ name: 'storybook-test' });
   });
 
-  it('runs stories in headless Chromium', () => {
+  it('runs stories headless in Chromium, Firefox and WebKit', () => {
     expect(projectNamed('storybook')?.test?.browser).toMatchObject({
       enabled: true,
       headless: true,
-      instances: [{ browser: 'chromium' }],
+      instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
     });
   });
 });
