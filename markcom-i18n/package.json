@@ -1,7 +1,7 @@
 {
   "name": "@markcom/i18n",
   "version": "0.3.4",
-  "description": "Locale checks, language detection and routing, sitemaps and i18next set-up for the react-ui websites.",
+  "description": "Locale checks, language detection and routing, and i18next set-up for the react-ui websites.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -54,8 +54,7 @@
     "@formatjs/intl-localematcher": "^0.10.1",
     "@lingual/i18n-check": "^0.9.5",
     "es-toolkit": "^1.53.2",
-    "parse5": "^8.1.1",
-    "sitemap": "^10.0.0"
+    "parse5": "^8.1.1"
   },
   "peerDependencies": {
     "i18next": "^27.1.1",
