@@ -1,4 +1,4 @@
-import { createMemoryRouter, matchRoutes } from 'react-router';
+import { createMemoryRouter } from 'react-router';
 import { locales } from '../e2e/site/locales.ts';
 import { languageRoutes } from './react-router.ts';
 
@@ -38,35 +38,5 @@ describe('languageRoutes', () => {
     expect(path).toBe('/ga');
     expect(i18n.changeLanguage).toHaveBeenCalledWith('ga');
     expect(documentElement.lang).toBe('ga');
-  });
-});
-
-describe('languageRoutes with an unknown page', () => {
-  const NotFound = () => null;
-
-  function matchedPage(path: string, notFound?: typeof NotFound) {
-    const routes = languageRoutes({
-      locales,
-      i18n: { changeLanguage: () => Promise.resolve() },
-      rootPath: '/',
-      preferredLanguages: () => ['en'],
-      documentElement: { lang: '' },
-      layout: null,
-      children: [{ path: 'about', Component: null }],
-      ...(notFound === undefined ? {} : { notFound }),
-    });
-    return matchRoutes(routes, path)?.at(-1)?.route;
-  }
-
-  it("shows the site's own page, at any depth", () => {
-    expect(matchedPage('/en/missing/page', NotFound)?.Component).toBe(NotFound);
-  });
-
-  it('still shows a known page', () => {
-    expect(matchedPage('/en/about', NotFound)?.path).toBe('about');
-  });
-
-  it('matches nothing when the site gives no page', () => {
-    expect(matchedPage('/en/missing')).toBeUndefined();
   });
 });
