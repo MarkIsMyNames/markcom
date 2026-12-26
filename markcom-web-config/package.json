@@ -1,6 +1,6 @@
 {
   "name": "@markcom/web-config",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Shared ESLint, Prettier, TypeScript, Vitest, Playwright and Storybook settings for the react-ui websites.",
   "license": "MIT",
   "repository": {
