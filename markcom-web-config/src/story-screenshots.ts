@@ -19,7 +19,8 @@ export function testStoryScreenshots(): void {
     for (const id of storyIds) {
       await test.step(id, async (): Promise<void> => {
         await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-        await page.locator('#storybook-root').waitFor();
+        // a story in a portal or with a fixed position leaves #storybook-root with no size, so never "visible"
+        await page.locator('body.sb-show-main').waitFor({ state: 'attached' });
         await page.evaluate((): Promise<FontFaceSet> => document.fonts.ready);
         await expect.soft(page).toHaveScreenshot(`${id}.png`, { fullPage: true });
       });
