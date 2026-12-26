@@ -111,16 +111,23 @@ jobs:
         run: clang-tidy -p build --quiet src/*.c test/*.c
       - name: Format check
         run: uvx pre-commit run clang-format --all-files
-      - name: Power of Ten and MISRA C
-        # sys.exit prints the findings and fails when there are any
-        run: >-
-          uv run --locked --project ../markcom --no-dev --extra critical python -c
-          'import sys; from pathlib import Path; from markcom.critical import check_project;
-          sys.exit(check_project(Path("critical.json")) or None)'
+
+  # the one check to require on main, so adding or renaming a job never changes the branch's rules
+  ci-required:
+    # a job skipped because one it needs failed would count as passed
+    if: always()
+    needs: [python-libraries, versions-unchanged, web-libraries, c-library, security]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail unless every check passed
+        # versions-unchanged is skipped on main
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
 
   release:
     if: github.event_name == 'push'
-    needs: [python-libraries, web-libraries, c-library]
+    needs: ci-required
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
