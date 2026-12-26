@@ -8,7 +8,8 @@ from socket import socket
 from typing import Self
 
 import uvicorn
-from nicegui import core
+from fastapi import FastAPI
+from nicegui import ui
 from pydantic import HttpUrl
 
 from markcom.config import CONFIG
@@ -17,40 +18,30 @@ from markcom.own_origin import OwnOriginOnly, local_url
 logger: logging.Logger = logging.getLogger(__name__)
 
 WEBSOCKETS: str = "wsproto"
-# ui.run's default; not config, as QtWebEngine and desktop browsers ignore the viewport tag
-VIEWPORT: str = "width=device-width, initial-scale=1"
-# ui.run's default; resends after the websocket drops on suspend and resume
-MESSAGE_HISTORY: int = 1000
 
 
-def configure(root: Callable[[], None], title: str) -> None:
+def create_app(root: Callable[[], None], title: str, host: IPv4Address, port: int) -> FastAPI:
     logger.debug("NiceGUI configured for %r", title)
-    core.app.config.add_run_config(
-        reload=False,
+    app: FastAPI = FastAPI()
+    app.add_middleware(OwnOriginOnly, host=host, port=port)
+    ui.run_with(
+        app,
+        root=root,
         title=title,
-        viewport=VIEWPORT,
-        favicon=None,
         dark=None,
-        language=None,
         binding_refresh_interval=CONFIG.ui_server.binding_refresh_sec,
         reconnect_timeout=CONFIG.ui_server.reconnect_timeout_sec,
-        message_history_length=MESSAGE_HISTORY,
-        tailwind=True,
-        unocss=None,
-        prod_js=True,
         show_welcome_message=False,
-        markdown=False,
     )
-    core.root = root
+    return app
 
 
 class UiServer:
     def __init__(self, root: Callable[[], None], title: str, host: IPv4Address, port: int) -> None:
-        configure(root, title)
         self._title: str = title
         self._url: HttpUrl = local_url(host, port)
         settings: uvicorn.Config = uvicorn.Config(
-            OwnOriginOnly(core.app, host, port),
+            create_app(root, title, host, port),
             host=str(host),
             port=port,
             log_config=None,

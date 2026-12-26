@@ -1115,6 +1115,7 @@ desktop = [
     { name = "dbus-fast" },
 ]
 nicegui = [
+    { name = "fastapi" },
     { name = "nicegui" },
     { name = "starlette" },
     { name = "uvicorn" },
@@ -1147,6 +1148,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dbus-fast", marker = "extra == 'desktop'", specifier = ">=5.2" },
+    { name = "fastapi", marker = "extra == 'nicegui'", specifier = ">=0.143" },
     { name = "markcom", extras = ["desktop"], marker = "extra == 'window'" },
     { name = "markcom", extras = ["web"], marker = "extra == 'nicegui'" },
     { name = "nicegui", marker = "extra == 'nicegui'", specifier = ">=4.0" },

@@ -24,6 +24,7 @@ web = [
 ]
 nicegui = [
     "markcom[web]",
+    "fastapi>=0.143",
     "nicegui>=4.0",
     "uvicorn>=0.54",
     "wsproto>=1.3",
