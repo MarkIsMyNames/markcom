@@ -102,7 +102,6 @@ Each entry point is a separate import, so a site loads only what it uses. Types 
 | `@markcom/web-config/story-screenshots` | `testStoryScreenshots` | Playwright test that screenshots every Storybook story, full page, against its baseline in `visual/__snapshots__`. | `testStoryScreenshots()` in `visual/stories.spec.ts` |
 | `@markcom/web-config/page-accessibility` | `testPageAccessibility` | Playwright tests that fail on any axe violation, one for each page path. Each page needs a `main` element. | `testPageAccessibility(['/en', '/en/about'])` in `e2e/accessibility.spec.ts` |
 | `@markcom/web-config/storybook` | `createStorybookConfig` | Storybook config for `src/**/*.stories.tsx` with the a11y, Vitest and pseudo-states addons, telemetry off and the backgrounds toolbar off. | `export default createStorybookConfig() satisfies StorybookConfig` |
-| `@markcom/web-config/vercel` | `createVercelConfig` | Vercel settings for a single-page site: security headers, long caching for `/assets` and page rewrites. `backendUrl` forwards `/api`; `null` means no backend. | `export const config: VercelSettings = createVercelConfig({ outputDirectory: 'dist', backendUrl: null })` in `vercel.ts`, which also goes in the `include` of `tsconfig.json` |
 
 ## Commands
 

@@ -3,7 +3,3 @@ minimumReleaseAge: 10080
 # esbuild's postinstall only re-checks the binary its platform package ships
 allowBuilds:
   esbuild: false
-
-# @vercel/config (types only, for a test) pins a version with a denial-of-service hole
-overrides:
-  '@vercel/routing-utils>path-to-regexp': ^6.3.0

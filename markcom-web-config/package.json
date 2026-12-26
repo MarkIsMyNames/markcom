@@ -1,7 +1,7 @@
 {
   "name": "@markcom/web-config",
   "version": "0.2.2",
-  "description": "Shared ESLint, Prettier, TypeScript, Vitest, Playwright, Storybook and Vercel settings for the react-ui websites.",
+  "description": "Shared ESLint, Prettier, TypeScript, Vitest, Playwright and Storybook settings for the react-ui websites.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -41,10 +41,6 @@
       "default": "./dist/storybook.mjs"
     },
     "./tsconfig.json": "./tsconfig.json",
-    "./vercel": {
-      "types": "./dist/vercel.d.mts",
-      "default": "./dist/vercel.mjs"
-    },
     "./vitest": {
       "types": "./dist/vitest.d.mts",
       "default": "./dist/vitest.mjs"
@@ -56,7 +52,7 @@
   },
   "prettier": "./prettier.json",
   "scripts": {
-    "build": "tsdown src/eslint.ts src/page-accessibility.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vercel.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
+    "build": "tsdown src/eslint.ts src/page-accessibility.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --ignore-path ../.gitignore --write . '!pnpm-lock.yaml'",
     "format:check": "prettier --ignore-path ../.gitignore --check . '!pnpm-lock.yaml'",
@@ -100,7 +96,6 @@
     "@storybook/addon-vitest": "^11.0.7",
     "@testing-library/dom": "^10.4.2",
     "@types/node": "^26.6.6",
-    "@vercel/config": "^0.16.3",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.1",
     "eslint": "^10.14.0",
