@@ -9,7 +9,7 @@ from nicegui.testing.user import User
 
 from markcom.own_origin import LOOPBACK
 from markcom.page_refresh import announce, keep_current
-from markcom.ui_server import configure
+from markcom.ui_server import create_app
 
 PORT = 8765
 
@@ -42,11 +42,11 @@ async def user(page, monkeypatch):
     monkeypatch.setattr(ui, "notify", ui.notify)
     monkeypatch.setattr(ui, "navigate", ui.navigate)
     with general.nicegui_reset_globals():
-        configure(page.build, "App")
+        app = create_app(page.build, "App", LOOPBACK, PORT)
         async with (
-            core.app.router.lifespan_context(core.app),
+            app.router.lifespan_context(app),
             httpx.AsyncClient(
-                transport=httpx.ASGITransport(core.app), base_url=f"http://{LOOPBACK}:{PORT}"
+                transport=httpx.ASGITransport(app), base_url=f"http://{LOOPBACK}:{PORT}"
             ) as client,
         ):
             yield User(client)
