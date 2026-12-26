@@ -1,9 +1,9 @@
 import en from '../e2e/site/locales/en.json' with { type: 'json' };
 import ga from '../e2e/site/locales/ga.json' with { type: 'json' };
 import { locales } from '../e2e/site/locales.ts';
-import type { IndexHtmlTransformContext } from 'vite';
+import { build, type IndexHtmlTransformContext, type Rolldown } from 'vite';
 import { LocaleSet, type LocaleRecord } from './locales.ts';
-import { localeHtmlPlugin } from './vite.ts';
+import { localeHtmlPlugin, sitemapPlugin } from './vite.ts';
 
 /** Calls the plugin's hooks directly, as Vite would. */
 function plugin(site: LocaleSet<string, LocaleRecord>) {
@@ -78,5 +78,49 @@ describe('localeHtmlPlugin', () => {
         'ga.json: page.welcome has different placeholders from en.json',
       ].join('\n'),
     );
+  });
+});
+
+describe('sitemapPlugin', () => {
+  async function buildSitemap(pagePaths: string[]): Promise<string> {
+    const output = (await build({
+      configFile: false,
+      logLevel: 'silent',
+      build: { write: false, rolldownOptions: { input: 'virtual:entry' } },
+      plugins: [
+        {
+          name: 'virtual-entry',
+          resolveId: (id: string) => (id === 'virtual:entry' ? id : null),
+          load: (id: string) => (id === 'virtual:entry' ? 'export {}' : null),
+        },
+        sitemapPlugin({ locales, siteUrl: 'https://example.com', pagePaths }),
+      ],
+    })) as Rolldown.RolldownOutput;
+    const file = output.output.find(({ fileName }) => fileName === 'sitemap.xml');
+    return file?.type === 'asset' ? Buffer.from(file.source).toString() : '';
+  }
+
+  it('lists every page in every language', async () => {
+    const sitemap = await buildSitemap(['', '/about']);
+    expect([...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url)).toEqual([
+      'https://example.com/en',
+      'https://example.com/ga',
+      'https://example.com/en/about',
+      'https://example.com/ga/about',
+    ]);
+  });
+
+  it('links a page to its other languages, and unmatched visitors to the default one', async () => {
+    const [page] = (await buildSitemap(['/about'])).split('</url>');
+    expect(
+      [...(page ?? '').matchAll(/hreflang="(.*?)" href="(.*?)"/g)].map(([, lang, url]) => [
+        lang,
+        url,
+      ]),
+    ).toEqual([
+      ['en', 'https://example.com/en/about'],
+      ['ga', 'https://example.com/ga/about'],
+      ['x-default', 'https://example.com/en/about'],
+    ]);
   });
 });

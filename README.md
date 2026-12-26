@@ -85,20 +85,24 @@ Each entry point is a separate import, so a site loads only what it uses. Types 
 | `@markcom/i18n` | `lookupString`, `leafKeys`, `flattenLocale` | Read a locale by dotted key path. `lookupString` throws if the key is missing or not a string. | `lookupString(en, 'home.title')` |
 | `@markcom/i18n/i18next` | `createI18n` | Returns a ready i18next instance for React, serving every locale and starting in the default language. | `const i18n = await createI18n(locales)` |
 | `@markcom/i18n/vite` | `localeHtmlPlugin` | Vite plugin. Fills `{{t:key}}` placeholders in `index.html` from the default locale and `{{name}}` ones from `values`, HTML-escaped; `{{lang}}` is the default language. Stops `vite` and `vite build` when a locale file is incomplete, a placeholder has no value, or `index.html` has text or colours outside placeholders. | `localeHtmlPlugin({ locales, values: new Map([['themeColour', '#123456']]) })` |
-| `@markcom/i18n/react-router` | `languageRoutes` | The `/<lang>/` route. A supported language switches i18next and `<html lang>` before rendering; a missing or unsupported one redirects to the detected language. | `languageRoutes({ locales, i18n, rootPath: '/', preferredLanguages: () => navigator.languages, documentElement: document.documentElement, layout: Layout, children })` |
+| `@markcom/i18n/vite` | `sitemapPlugin` | Vite plugin. `vite build` writes `sitemap.xml` with every page in every language, each linked to its other languages. | `sitemapPlugin({ locales, siteUrl: 'https://example.com', pagePaths: ['', '/about'] })` |
+| `@markcom/i18n/react-router` | `languageRoutes` | The `/<lang>/` route. A supported language switches i18next and `<html lang>` before rendering; a missing or unsupported one redirects to the detected language. An unknown page shows the optional `notFound` component inside the layout. | `languageRoutes({ locales, i18n, rootPath: '/', preferredLanguages: () => navigator.languages, documentElement: document.documentElement, layout: Layout, children })` |
 | `@markcom/i18n/vitest-setup` | none | Vitest setup file in which `t()` returns each key unchanged, so tests assert keys, not wording. | `setupFiles: ['@markcom/i18n/vitest-setup']` |
 
 ### @markcom/web-config
 
 | Import | Export | What it does | Example |
 |---|---|---|---|
-| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
+| `@markcom/web-config/eslint` | `createEslintConfig` | Flat ESLint config: strict type-checked TypeScript, React, hooks, accessibility, i18next, security, SonarJS and Storybook rules, with Prettier's formatting rules off. Tests also get the Vitest, Testing Library, jest-dom and Playwright rules. | `export default createEslintConfig({ tsconfigRootDir: import.meta.dirname })` |
 | `@markcom/web-config/prettier` | default | Prettier settings. | `"prettier": "@markcom/web-config/prettier"` in `package.json` |
 | `@markcom/web-config/tsconfig.json` | none | Strictest TypeScript settings to extend. | `"extends": "@markcom/web-config/tsconfig.json"` |
 | `@markcom/web-config/vitest` | `coverageGate` | Vitest `test.coverage`: V8 coverage that fails below 85% for lines, branches, functions and statements. | `coverage: coverageGate({ include: ['src/**'], exclude: ['src/**/*.stories.tsx'] })` |
-| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself; `test.only` fails in CI. | `export default createPlaywrightConfig()` |
+| `@markcom/web-config/vitest-projects` | `createVitestProjects` | Vitest `test.projects`: `unit` in jsdom, where `t()` returns keys, and `storybook`, which runs axe on every story in Chromium. The site installs `@markcom/i18n`, `@testing-library/jest-dom`, `jsdom`, `@storybook/addon-vitest` and `@vitest/browser-playwright`. | `projects: createVitestProjects()` |
+| `@markcom/web-config/playwright` | `createPlaywrightConfig` | Playwright config with two Desktop Chrome projects: `visual` against the built Storybook on port 6006 and `e2e` against `vite preview` on port 4173. Serves `storybook-static` itself, and builds and serves the site too when given `SiteServer.App`, which `e2e` needs along with Vite 8.4 or later; `test.only` fails in CI. | `export default createPlaywrightConfig([SiteServer.Storybook, SiteServer.App])` |
 | `@markcom/web-config/story-screenshots` | `testStoryScreenshots` | Playwright test that screenshots every Storybook story, full page, against its baseline in `visual/__snapshots__`. | `testStoryScreenshots()` in `visual/stories.spec.ts` |
+| `@markcom/web-config/page-accessibility` | `testPageAccessibility` | Playwright tests that fail on any axe violation, one for each page path. Each page needs a `main` element. | `testPageAccessibility(['/en', '/en/about'])` in `e2e/accessibility.spec.ts` |
 | `@markcom/web-config/storybook` | `createStorybookConfig` | Storybook config for `src/**/*.stories.tsx` with the a11y, Vitest and pseudo-states addons, telemetry off and the backgrounds toolbar off. | `export default createStorybookConfig() satisfies StorybookConfig` |
+| `@markcom/web-config/vercel` | `createVercelConfig` | Vercel settings for a single-page site: security headers, long caching for `/assets` and page rewrites. `backendUrl` forwards `/api`; `null` means no backend. | `export const config: VercelSettings = createVercelConfig({ outputDirectory: 'dist', backendUrl: null })` in `vercel.ts`, which also goes in the `include` of `tsconfig.json` |
 
 ## Commands
 
@@ -122,6 +126,7 @@ Run the `uv` commands in `markcom/` and `release-tools/`, the `pnpm` commands in
 | `pnpm run lint` | Lint, with security rules (ESLint) |
 | `pnpm run format:check` | Format check (Prettier) |
 | `pnpm run typecheck` | Type check (tsc) |
+| `pnpm run check:package` | Checks the built npm package's exports and types; run `pnpm run build` first (publint, Are the Types Wrong) |
 | `pnpm run audit` | Dependency audit (pnpm audit) |
 | `cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build` | Builds markcom-c and its Unity tests with coverage |
 | `ctest --test-dir build --output-on-failure` | Unity tests |

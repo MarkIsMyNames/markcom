@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 import { redirect, type LoaderFunctionArgs, type RouteObject } from 'react-router';
 import type { LocaleRecord, LocaleSet } from './locales.js';
 
+const ANY_PATH: string = '*';
+
 /** The one thing routing needs from i18next, so tests can pass a fake. */
 export interface LanguageSwitcher {
   changeLanguage(lang: string): Promise<unknown>;
@@ -19,6 +21,8 @@ export type LanguageRoutesOptions<Lang extends string, Locale extends LocaleReco
   /** Renders around every page of a language; its Outlet shows the children. */
   layout: ComponentType | null;
   children: RouteObject[];
+  /** Shown inside the layout for an unknown page; without it React Router shows its own error. */
+  notFound?: ComponentType;
 };
 
 /**
@@ -28,7 +32,9 @@ export type LanguageRoutesOptions<Lang extends string, Locale extends LocaleReco
 export function languageRoutes<Lang extends string, Locale extends LocaleRecord>(
   options: LanguageRoutesOptions<Lang, Locale>,
 ): RouteObject[] {
-  const { locales, rootPath }: LanguageRoutesOptions<Lang, Locale> = options;
+  const { locales, rootPath, notFound }: LanguageRoutesOptions<Lang, Locale> = options;
+  const unknownPage: RouteObject[] =
+    notFound === undefined ? [] : [{ path: ANY_PATH, Component: notFound }];
   return [
     {
       path: `${rootPath}:lang?`,
@@ -42,7 +48,7 @@ export function languageRoutes<Lang extends string, Locale extends LocaleRecord>
         options.documentElement.lang = lang;
         return null;
       },
-      children: options.children,
+      children: [...options.children, ...unknownPage],
     },
   ];
 }

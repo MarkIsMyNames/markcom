@@ -1,6 +1,7 @@
 import { checkInvalidTranslations, checkMissingTranslations } from '@lingual/i18n-check';
 import { escape as escapeHtml } from 'es-toolkit';
 import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes } from 'parse5';
+import { SitemapStream, streamToPromise } from 'sitemap';
 import type { IndexHtmlTransformContext, Plugin } from 'vite';
 import { flattenLocale, lookupString, type LocaleRecord, type LocaleSet } from './locales.js';
 
@@ -175,6 +176,47 @@ export function localeHtmlPlugin<Lang extends string, Locale extends LocaleRecor
         failOnProblems(findIndexHtmlProblems(html));
         return renderLocaleHtml(html, options.locales.defaultLocale, values);
       },
+    },
+  };
+}
+
+const SITEMAP_PLUGIN_NAME: string = 'markcom-sitemap';
+const SITEMAP_FILE: string = 'sitemap.xml';
+const UNMATCHED_LANG: string = 'x-default';
+
+export type SitemapOptions<Lang extends string, Locale extends LocaleRecord> = {
+  locales: LocaleSet<Lang, Locale>;
+  /** The site's origin, such as `https://example.com`. */
+  siteUrl: string;
+  /** Each page's path after the language: `''` for the front page, `/about` for `/<lang>/about`. */
+  pagePaths: readonly string[];
+};
+
+/** Writes sitemap.xml with every page in every language, each linked to its other languages. */
+export function sitemapPlugin<Lang extends string, Locale extends LocaleRecord>(
+  options: SitemapOptions<Lang, Locale>,
+): Plugin {
+  const { locales, siteUrl, pagePaths }: SitemapOptions<Lang, Locale> = options;
+  return {
+    name: SITEMAP_PLUGIN_NAME,
+    apply: 'build',
+    async generateBundle(): Promise<void> {
+      const sitemap: SitemapStream = new SitemapStream({ hostname: siteUrl });
+      for (const pagePath of pagePaths) {
+        const links: { lang: string; url: string }[] = [
+          ...locales.langs.map((lang: Lang): { lang: string; url: string } => ({
+            lang,
+            url: `/${lang}${pagePath}`,
+          })),
+          { lang: UNMATCHED_LANG, url: `/${locales.defaultLang}${pagePath}` },
+        ];
+        for (const lang of locales.langs) {
+          sitemap.write({ url: `/${lang}${pagePath}`, links });
+        }
+      }
+      sitemap.end();
+      const source: Buffer = await streamToPromise(sitemap);
+      this.emitFile({ type: 'asset', fileName: SITEMAP_FILE, source });
     },
   };
 }
