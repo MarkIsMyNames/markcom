@@ -12,12 +12,19 @@ export function testPageAccessibility(paths: readonly string[]): void {
     }: {
       page: Page;
     }): Promise<void> => {
-      await page.goto(path);
-      await page.getByRole('main').waitFor();
-      await inEachColorScheme(page, async (label: string): Promise<void> => {
-        const { violations }: { violations: Violations } = await new AxeBuilder({ page }).analyze();
-        expect.soft(violations, `${path}${label}`).toEqual([]);
-      });
+      await inEachColorScheme(
+        page,
+        async (): Promise<void> => {
+          await page.goto(path);
+          await page.getByRole('main').waitFor();
+        },
+        async (label: string): Promise<void> => {
+          const { violations }: { violations: Violations } = await new AxeBuilder({
+            page,
+          }).analyze();
+          expect.soft(violations, `${path}${label}`).toEqual([]);
+        },
+      );
     });
   }
 }

@@ -1,74 +1,68 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  applySavedColorScheme,
-  COLOR_SCHEME_RULES,
-  ColorScheme,
-  switchColorScheme,
-  useColorScheme,
-} from './color-scheme.ts';
+import { render } from '@testing-library/react';
+import { createElement } from 'react';
+import { createMemoryRouter, redirect, RouterProvider } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { COLOR_SCHEME_RULES, colorSchemeRoutes } from './color-scheme.ts';
 
-class FakeDevice extends EventTarget {
-  matches = false;
+enum Browser {
+  Light,
+  Dark,
+}
 
-  becomeDark(): void {
-    this.matches = true;
-    this.dispatchEvent(new Event('change'));
-  }
+function open(address: string, browser: Browser) {
+  const page = document.createElement('html');
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/:lang?',
+        loader: ({ params }) => (params['lang'] === undefined ? redirect('/en') : null),
+        children: colorSchemeRoutes({
+          prefersDark: () => browser === Browser.Dark,
+          documentElement: page,
+          layout: null,
+          children: [
+            { index: true, element: 'front' },
+            { path: 'work/:id', element: 'work' },
+          ],
+        }),
+      },
+    ],
+    { initialEntries: [address] },
+  );
+  render(createElement(RouterProvider, { router }));
+  return { page, router };
 }
 
 /** The mode the site's CSS rules give the page; the later, more specific rule wins. */
-function cssColorScheme(): string | undefined {
-  return [...COLOR_SCHEME_RULES]
-    .filter(([selector]) => document.documentElement.matches(selector))
-    .at(-1)?.[1].colorScheme;
+function cssColorScheme(page: HTMLElement): string | undefined {
+  return [...COLOR_SCHEME_RULES].filter(([selector]) => page.matches(selector)).at(-1)?.[1]
+    .colorScheme;
 }
 
-describe('colour scheme', () => {
-  let device: FakeDevice;
-
-  beforeEach(() => {
-    device = new FakeDevice();
-    vi.stubGlobal('matchMedia', () => device);
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    document.documentElement.removeAttribute('data-color-scheme');
-    vi.unstubAllGlobals();
-  });
-
-  it('follows the device until the visitor switches', () => {
-    const { result } = renderHook(useColorScheme);
-    expect(result.current).toBe(ColorScheme.Light);
-    act(() => {
-      device.becomeDark();
+describe('colorSchemeRoutes', () => {
+  it.each([
+    ['/en', Browser.Dark, '/en/dark'],
+    ['/en', Browser.Light, '/en/light'],
+    ['/en/work/robot?q=1#top', Browser.Dark, '/en/dark/work/robot?q=1#top'],
+    ['/', Browser.Dark, '/en/dark'],
+  ])('sends %s to the mode the browser asks for', async (address, browser, expected) => {
+    const { router } = open(address, browser);
+    await vi.waitFor(() => {
+      const { pathname, search, hash } = router.state.location;
+      expect(`${pathname}${search}${hash}`).toBe(expected);
     });
-    expect(result.current).toBe(ColorScheme.Dark);
-    expect(cssColorScheme()).toBe('light dark');
   });
 
-  it('switches to the other mode and back', () => {
-    const { result } = renderHook(useColorScheme);
-    act(switchColorScheme);
-    expect(result.current).toBe(ColorScheme.Dark);
-    expect(cssColorScheme()).toBe('dark');
-    act(switchColorScheme);
-    expect(result.current).toBe(ColorScheme.Light);
-    expect(cssColorScheme()).toBe('light');
+  it('keeps the mode in the address, whatever the browser asks for', async () => {
+    const { page, router } = open('/en/light/work/robot', Browser.Dark);
+    await vi.waitFor(() => {
+      expect(cssColorScheme(page)).toBe('light');
+    });
+    expect(router.state.location.pathname).toBe('/en/light/work/robot');
   });
 
-  it('applies a saved choice on the next visit', () => {
-    switchColorScheme();
-    document.documentElement.removeAttribute('data-color-scheme');
-    applySavedColorScheme();
-    expect(cssColorScheme()).toBe('dark');
-  });
-
-  it('ignores a saved value it does not know', () => {
-    localStorage.setItem('color-scheme', 'sepia');
-    applySavedColorScheme();
-    expect(cssColorScheme()).toBe('light dark');
+  it('follows the browser until the mode is known', () => {
+    expect(cssColorScheme(document.createElement('html'))).toBe('light dark');
   });
 });

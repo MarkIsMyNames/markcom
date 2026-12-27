@@ -1,13 +1,20 @@
-import { useSyncExternalStore } from 'react';
+import { createElement, type ComponentType, type ReactElement } from 'react';
+import {
+  Navigate,
+  useLocation,
+  useParams,
+  type Location,
+  type Params,
+  type RouteObject,
+} from 'react-router';
 
 export enum ColorScheme {
   Light = 'light',
   Dark = 'dark',
 }
 
-const STORAGE_KEY: string = 'color-scheme';
 const ATTRIBUTE: string = 'data-color-scheme';
-const CHANGE_EVENT: string = 'change';
+const REST_OF_PATH: string = '*';
 
 /**
  * The CSS rule for each selector; pass every entry to vanilla-extract's `globalStyle`. Written out
@@ -22,54 +29,42 @@ export const COLOR_SCHEME_RULES: ReadonlyMap<string, { colorScheme: string }> = 
   ]),
 ]);
 
-const listeners: Set<() => void> = new Set();
+export type ColorSchemeRoutesOptions = {
+  /** Whether the browser asks for dark: `() => matchMedia('(prefers-color-scheme: dark)').matches`. */
+  prefersDark: () => boolean;
+  /** Gets the mode for the CSS rules: `document.documentElement`. */
+  documentElement: Pick<Element, 'setAttribute'>;
+  /** Renders around every page; its Outlet shows the children. */
+  layout: ComponentType | null;
+  children: RouteObject[];
+};
 
-function deviceIsDark(): MediaQueryList {
-  return window.matchMedia('(prefers-color-scheme: dark)');
-}
-
-function savedColorScheme(): ColorScheme | undefined {
-  const saved: string | null = localStorage.getItem(STORAGE_KEY);
-  return Object.values(ColorScheme).find(
-    (scheme: ColorScheme): boolean => scheme.toString() === saved,
-  );
-}
-
-function currentColorScheme(): ColorScheme {
-  return savedColorScheme() ?? (deviceIsDark().matches ? ColorScheme.Dark : ColorScheme.Light);
-}
-
-/** Call before the first render. The CSS follows the device by itself; only a saved choice needs this. */
-export function applySavedColorScheme(): void {
-  const saved: ColorScheme | undefined = savedColorScheme();
-  if (saved !== undefined) {
-    document.documentElement.setAttribute(ATTRIBUTE, saved);
+/**
+ * The `light/…` and `dark/…` routes; an address without a mode gets the browser's. Works as the
+ * children of `languageRoutes`, giving `/en/dark/…`.
+ */
+export function colorSchemeRoutes(options: ColorSchemeRoutesOptions): RouteObject[] {
+  // A component, not a loader: a parent's redirect, such as to a language, has to come first.
+  function AddColorScheme(): ReactElement {
+    const { [REST_OF_PATH]: rest = '' }: Readonly<Params> = useParams();
+    const { search, hash }: Location = useLocation();
+    const scheme: ColorScheme = options.prefersDark() ? ColorScheme.Dark : ColorScheme.Light;
+    const pathname: string = `${rest === '' ? '.' : '..'}/${[scheme, rest].filter(Boolean).join('/')}`;
+    return createElement(Navigate, { to: { pathname, search, hash }, replace: true });
   }
-}
 
-/** Changes to the other mode and saves it. */
-export function switchColorScheme(): void {
-  localStorage.setItem(
-    STORAGE_KEY,
-    currentColorScheme() === ColorScheme.Dark ? ColorScheme.Light : ColorScheme.Dark,
-  );
-  applySavedColorScheme();
-  listeners.forEach((listener: () => void): void => {
-    listener();
-  });
-}
-
-function subscribe(listener: () => void): () => void {
-  const device: MediaQueryList = deviceIsDark();
-  listeners.add(listener);
-  device.addEventListener(CHANGE_EVENT, listener);
-  return (): void => {
-    listeners.delete(listener);
-    device.removeEventListener(CHANGE_EVENT, listener);
-  };
-}
-
-/** The mode the page is in: the visitor's choice, or else their device's. */
-export function useColorScheme(): ColorScheme {
-  return useSyncExternalStore(subscribe, currentColorScheme);
+  return [
+    ...Object.values(ColorScheme).map((scheme: ColorScheme): RouteObject => ({
+      path: scheme,
+      Component: options.layout,
+      loader: (): null => {
+        options.documentElement.setAttribute(ATTRIBUTE, scheme);
+        return null;
+      },
+      children: options.children,
+    })),
+    // The language's own address is a better match than a path with nothing after it.
+    { index: true, Component: AddColorScheme },
+    { path: REST_OF_PATH, Component: AddColorScheme },
+  ];
 }

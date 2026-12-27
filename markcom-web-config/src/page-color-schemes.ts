@@ -2,25 +2,28 @@ import type { Page } from '@playwright/test';
 import { COLOR_SCHEMES } from './config.js';
 
 /**
- * Runs a check in each mode the open page's CSS offers. The label is empty in light mode and for a
- * site with only one mode, so adding a dark mode renames none of its screenshots.
+ * Opens a page as a browser set to each mode and runs a check in every mode the page then has. The
+ * label is empty in light mode, so adding a dark mode renames none of a site's screenshots.
  */
 export async function inEachColorScheme(
   page: Page,
+  open: () => Promise<void>,
   check: (label: string) => Promise<void>,
 ): Promise<void> {
+  for (const colorScheme of COLOR_SCHEMES) {
+    await page.emulateMedia({ colorScheme });
+    await open();
+    if (colorScheme === 'light') {
+      await check('');
+    } else if (await hasColorScheme(page, colorScheme)) {
+      await check(`--${colorScheme}`);
+    }
+  }
+}
+
+async function hasColorScheme(page: Page, colorScheme: string): Promise<boolean> {
   const offered: string = await page.evaluate(
     (): string => getComputedStyle(document.documentElement).colorScheme,
   );
-  const hasEveryScheme: boolean = COLOR_SCHEMES.every((scheme: string): boolean =>
-    offered.split(' ').includes(scheme),
-  );
-  if (!hasEveryScheme) {
-    await check('');
-    return;
-  }
-  for (const colorScheme of COLOR_SCHEMES) {
-    await page.emulateMedia({ colorScheme });
-    await check(colorScheme === 'light' ? '' : `--${colorScheme}`);
-  }
+  return offered.split(' ').includes(colorScheme);
 }

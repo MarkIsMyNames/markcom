@@ -88,6 +88,7 @@
     "eslint": "^10.14.0",
     "prettier": "^3.9.10",
     "react": "^19.3.1",
+    "react-router": "^8.5.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   },
@@ -108,6 +109,7 @@
     "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
     "storybook": "^11.0.7",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
@@ -121,6 +123,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "react-router": {
       "optional": true
     },
     "vitest": {
