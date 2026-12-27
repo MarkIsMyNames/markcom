@@ -4,6 +4,9 @@ import { ColorScheme } from './config.js';
 type StoryEntry = { id: string; type: string };
 type StoryIndex = { entries: Record<string, StoryEntry> };
 
+// One test covers every story, so its time has to grow with them.
+const STORY_TIMEOUT_MS: number = 10_000;
+
 test('every story matches its baseline', async ({
   page,
   request,
@@ -16,6 +19,7 @@ test('every story matches its baseline', async ({
     .filter((entry: StoryEntry): boolean => entry.type === 'story')
     .map((entry: StoryEntry): string => entry.id);
 
+  test.setTimeout(STORY_TIMEOUT_MS * storyIds.length);
   for (const id of storyIds) {
     await test.step(id, async (): Promise<void> => {
       await page.emulateMedia({ colorScheme: ColorScheme.Light });
