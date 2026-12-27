@@ -19,23 +19,19 @@
     "tsconfig.json"
   ],
   "exports": {
+    "./color-scheme": {
+      "types": "./dist/color-scheme.d.mts",
+      "default": "./dist/color-scheme.mjs"
+    },
     "./eslint": {
       "types": "./dist/eslint.d.mts",
       "default": "./dist/eslint.mjs"
-    },
-    "./page-accessibility": {
-      "types": "./dist/page-accessibility.d.mts",
-      "default": "./dist/page-accessibility.mjs"
     },
     "./playwright": {
       "types": "./dist/playwright.d.mts",
       "default": "./dist/playwright.mjs"
     },
     "./prettier": "./prettier.json",
-    "./story-screenshots": {
-      "types": "./dist/story-screenshots.d.mts",
-      "default": "./dist/story-screenshots.mjs"
-    },
     "./storybook": {
       "types": "./dist/storybook.d.mts",
       "default": "./dist/storybook.mjs"
@@ -52,7 +48,7 @@
   },
   "prettier": "./prettier.json",
   "scripts": {
-    "build": "tsdown src/eslint.ts src/page-accessibility.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
+    "build": "tsdown src/color-scheme.ts src/eslint.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --ignore-path ../.gitignore --write . '!pnpm-lock.yaml'",
     "format:check": "prettier --ignore-path ../.gitignore --check . '!pnpm-lock.yaml'",
@@ -62,7 +58,6 @@
     "check:package": "publint --strict && attw --pack . --profile esm-only --exclude-entrypoints ./prettier ./tsconfig.json"
   },
   "dependencies": {
-    "@axe-core/playwright": "^4.14.1",
     "@eslint-react/eslint-plugin": "^5.30.1",
     "@eslint/js": "^10.0.1",
     "@tsconfig/strictest": "^2.0.8",
@@ -87,6 +82,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "eslint": "^10.14.0",
     "prettier": "^3.9.10",
+    "react-router": "^8.5.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.0"
   },
@@ -96,12 +92,16 @@
     "@storybook/addon-vitest": "^11.0.7",
     "@testing-library/dom": "^10.4.2",
     "@types/node": "^26.6.6",
+    "@types/react": "^19.3.4",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.1",
     "eslint": "^10.14.0",
     "jiti": "^2.7.0",
+    "jsdom": "^31.3.0",
     "prettier": "^3.9.10",
     "publint": "^0.3.25",
+    "react": "^19.3.1",
+    "react-router": "^8.5.5",
     "storybook": "^11.0.7",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
@@ -112,6 +112,9 @@
       "optional": true
     },
     "@vitest/browser-playwright": {
+      "optional": true
+    },
+    "react-router": {
       "optional": true
     },
     "vitest": {
