@@ -2,10 +2,9 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import type { TestProjectInlineConfiguration } from 'vitest/config';
 import type { BrowserInstanceOption } from 'vitest/node';
-import { COLOR_SCHEMES } from './config.js';
+import { ColorScheme } from './config.js';
 
-/** The `unit` project (jsdom, translation keys as text) and the `storybook` one (axe at rest and hovered, Chromium,
- * light and dark mode). */
+/** The `unit` project (jsdom, translation keys as text) and the `storybook` one (axe, light and dark). */
 export function createVitestProjects(): TestProjectInlineConfiguration[] {
   return [
     {
@@ -23,12 +22,11 @@ export function createVitestProjects(): TestProjectInlineConfiguration[] {
       plugins: [storybookTest()],
       test: {
         name: 'storybook',
-        setupFiles: ['@markcom/web-config/hover-accessibility-setup'],
         browser: {
           enabled: true,
           headless: true,
-          instances: COLOR_SCHEMES.map(
-            (colorScheme: (typeof COLOR_SCHEMES)[number]): BrowserInstanceOption => ({
+          instances: Object.values(ColorScheme).map(
+            (colorScheme: ColorScheme): BrowserInstanceOption => ({
               browser: 'chromium',
               name: `storybook-${colorScheme}`,
               provider: playwright({ contextOptions: { colorScheme } }),

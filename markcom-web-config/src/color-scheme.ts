@@ -7,11 +7,7 @@ import {
   type Params,
   type RouteObject,
 } from 'react-router';
-
-export enum ColorScheme {
-  Light = 'light',
-  Dark = 'dark',
-}
+import { ColorScheme } from './config.js';
 
 const ATTRIBUTE: string = 'data-color-scheme';
 const REST_OF_PATH: string = '*';

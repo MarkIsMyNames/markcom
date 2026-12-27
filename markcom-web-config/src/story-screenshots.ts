@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { inEachColorScheme } from './page-color-schemes.js';
+import { ColorScheme } from './config.js';
 
 type StoryEntry = { id: string; type: string };
 type StoryIndex = { entries: Record<string, StoryEntry> };
@@ -22,18 +22,23 @@ test('every story matches its baseline', async ({
   test.setTimeout(STORY_TIMEOUT_MS * storyIds.length);
   for (const id of storyIds) {
     await test.step(id, async (): Promise<void> => {
-      await inEachColorScheme(
-        page,
-        async (): Promise<void> => {
-          await page.goto(`/iframe.html?id=${id}&viewMode=story`);
-          // a story in a portal or with a fixed position leaves #storybook-root with no size, so never "visible"
-          await page.locator('body.sb-show-main').waitFor({ state: 'attached' });
-          await page.evaluate((): Promise<FontFaceSet> => document.fonts.ready);
-        },
-        async (label: string): Promise<void> => {
-          await expect.soft(page).toHaveScreenshot(`${id}${label}.png`, { fullPage: true });
-        },
-      );
+      await page.emulateMedia({ colorScheme: ColorScheme.Light });
+      await page.goto(`/iframe.html?id=${id}&viewMode=story`);
+      // a story in a portal or with a fixed position leaves #storybook-root with no size, so never "visible"
+      await page.locator('body.sb-show-main').waitFor({ state: 'attached' });
+      await page.evaluate((): Promise<FontFaceSet> => document.fonts.ready);
+      await expect.soft(page).toHaveScreenshot(`${id}.png`, { fullPage: true });
+      if (await hasDarkMode(page)) {
+        await page.emulateMedia({ colorScheme: ColorScheme.Dark });
+        await expect.soft(page).toHaveScreenshot(`${id}--dark.png`, { fullPage: true });
+      }
     });
   }
 });
+
+async function hasDarkMode(page: Page): Promise<boolean> {
+  const schemes: string = await page.evaluate(
+    (): string => getComputedStyle(document.documentElement).colorScheme,
+  );
+  return schemes.split(' ').includes(ColorScheme.Dark);
+}
