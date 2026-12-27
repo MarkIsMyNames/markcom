@@ -1,4 +1,5 @@
 import {
+  generatePath,
   redirect,
   type LoaderFunctionArgs,
   type NonIndexRouteObject,
@@ -6,16 +7,17 @@ import {
 } from 'react-router';
 import { ColorScheme } from './config.js';
 
-const LANGUAGE: RegExp = /^\/[^/]+/;
+const ADDRESS: string = '/:lang/:scheme/*';
 
 /** Sends `/en/…` to `/en/dark/…` or `/en/light/…`, whichever the browser is set to. */
-function addColorScheme({ request }: LoaderFunctionArgs): Response | null {
-  const { pathname, search }: URL = new URL(request.url);
+function addColorScheme({ params, request }: LoaderFunctionArgs): Response | null {
+  // languageRoutes adds a missing language first.
+  if (params['lang'] === undefined) {
+    return null;
+  }
   const scheme: ColorScheme =
     matchMedia('(prefers-color-scheme: dark)').matches ? ColorScheme.Dark : ColorScheme.Light;
-  const target: string = pathname.replace(LANGUAGE, `$&/${scheme}`);
-  // Unchanged without a language, which languageRoutes adds first.
-  return target === pathname ? null : redirect(target + search);
+  return redirect(generatePath(ADDRESS, { ...params, scheme }) + new URL(request.url).search);
 }
 
 /** Puts light and dark mode in the address. Use as the children of `languageRoutes`. */
