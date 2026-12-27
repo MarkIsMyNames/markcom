@@ -27,6 +27,10 @@
       "types": "./dist/eslint.d.mts",
       "default": "./dist/eslint.mjs"
     },
+    "./hover-accessibility-setup": {
+      "types": "./dist/hover-accessibility-setup.d.mts",
+      "default": "./dist/hover-accessibility-setup.mjs"
+    },
     "./playwright": {
       "types": "./dist/playwright.d.mts",
       "default": "./dist/playwright.mjs"
@@ -52,7 +56,7 @@
   },
   "prettier": "./prettier.json",
   "scripts": {
-    "build": "tsdown src/color-scheme.ts src/eslint.ts src/playwright.ts src/storybook.ts src/visual-setup.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
+    "build": "tsdown src/color-scheme.ts src/eslint.ts src/hover-accessibility-setup.ts src/playwright.ts src/storybook.ts src/visual-setup.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --ignore-path ../.gitignore --write . '!pnpm-lock.yaml'",
     "format:check": "prettier --ignore-path ../.gitignore --check . '!pnpm-lock.yaml'",
@@ -66,6 +70,7 @@
     "@eslint/js": "^10.0.1",
     "@tsconfig/strictest": "^2.0.8",
     "@vitest/eslint-plugin": "^1.6.28",
+    "axe-core": "^4.14.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-i18next": "^6.1.5",
     "eslint-plugin-jest-dom": "^5.12.4",

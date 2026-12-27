@@ -7,8 +7,8 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     coverage: coverageGate({
       include: ['src/**/*.ts'],
-      // visual-setup runs only in a site's own stories
-      exclude: ['src/**/*.test.ts', 'src/config.ts', 'src/visual-setup.ts'],
+      // the setup files run only in a site's own stories
+      exclude: ['src/**/*.test.ts', 'src/config.ts', 'src/*-setup.ts'],
     }),
   },
 });

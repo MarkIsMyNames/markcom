@@ -35,7 +35,7 @@ function storyProject(
 }
 
 /**
- * The `unit` project (jsdom, translation keys as text), `storybook` (axe on every story) and
+ * The `unit` project (jsdom, translation keys as text), `storybook` (axe on every story, at rest and hovered) and
  * `visual` (every story against its picture in `visual/__snapshots__`).
  */
 export function createVitestProjects(): TestProjectInlineConfiguration[] {
@@ -50,7 +50,11 @@ export function createVitestProjects(): TestProjectInlineConfiguration[] {
         include: ['src/**/*.test.{ts,tsx}'],
       },
     },
-    storyProject('storybook', {}, undefined),
+    storyProject(
+      'storybook',
+      { setupFiles: ['@markcom/web-config/hover-accessibility-setup'] },
+      undefined,
+    ),
     storyProject(
       'visual',
       // Storybook's add-on stops tests writing files, such as new baselines, unless told otherwise.

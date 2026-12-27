@@ -67,6 +67,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -90,6 +91,63 @@ jobs:
           git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           printf 'Commit: %s\n\nChanged images:\n%s\n' "$(git rev-parse HEAD)" "$changed" | tee -a "$GITHUB_STEP_SUMMARY"
+      # runs even when nothing was committed, as the description may still be behind
+      - name: Show the changed pictures in the pull request's description
+        shell: python3 -I {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+
+          START, END = "<!-- visual-changes -->", "<!-- /visual-changes -->"
+          folder, repo, branch = (os.environ[k] for k in ("SNAPSHOTS_DIR", "GH_REPO", "GITHUB_REF_NAME"))
+
+
+          def run(*command: str) -> str:
+              return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+
+          pulls = json.loads(run("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "number,body,baseRefName"))
+          if not pulls:
+              print("No open pull request for this branch")
+              raise SystemExit
+          pull = pulls[0]
+          run("git", "fetch", "--quiet", "--depth=1", "origin", pull["baseRefName"])
+          before, after = run("git", "rev-parse", "FETCH_HEAD").strip(), run("git", "rev-parse", "HEAD").strip()
+
+
+          def picture(commit: str, path: str) -> str:
+              return f"![](https://github.com/{repo}/blob/{commit}/{path}?raw=true)"
+
+
+          rows = []
+          diff = run("git", "diff", "--name-status", "--no-renames", before, after, "--", folder)
+          for line in diff.splitlines():
+              status, path = line.split("\t")
+              # a name is written into the description, so only plain ones
+              if not re.fullmatch(r"[\w./-]+\.png", path):
+                  continue
+              old = "new" if status == "A" else picture(before, path)
+              new = "deleted" if status == "D" else picture(after, path)
+              rows.append(f"| `{os.path.basename(path)[:-4]}` | {old} | {new} |")
+
+          table = "\n".join(["| Story | Before | After |", "|---|---|---|", *rows]) if rows else "None."
+          section = f"{START}\n## Visual changes\n\n{table}\n{END}"
+          body = pull["body"]
+          if START in body and END in body:
+              head, rest = body.split(START, 1)
+              body = head + section + rest.split(END, 1)[1]
+          elif rows:
+              body = f"{body.rstrip()}\n\n{section}\n"
+          if body == pull["body"]:
+              print("Description is up to date")
+          else:
+              run("gh", "pr", "edit", str(pull["number"]), "--body", body)
+              print(f"Wrote {len(rows)} pictures into #{pull['number']}")
       - name: Start the checks on the baseline commit
         if: steps.commit.outputs.commit != ''
         env:
