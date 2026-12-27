@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      '@axe-core/playwright':
-        specifier: ^4.14.1
-        version: 4.14.1(playwright-core@1.66.1)
       '@eslint-react/eslint-plugin':
         specifier: ^5.30.1
         version: 5.30.9(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
@@ -140,12 +137,6 @@ packages:
   '@arethetypeswrong/core@0.18.5':
     resolution: {integrity: sha512-9ytjzGwxjm9Uz7I9avfbt5vlQt6uk9uRRESzJjqrznl6WKvI6dwYTo+vJ3U02Wrq/mR3iql/PzhvHhKdJIAjDQ==}
     engines: {node: '>=20'}
-
-  '@axe-core/playwright@4.14.1':
-    resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      playwright-core: '>= 1.0.0'
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -2679,11 +2670,6 @@ snapshots:
       semver: 7.8.6
       typescript: 5.6.1-rc
       validate-npm-package-name: 5.0.1
-
-  '@axe-core/playwright@4.14.1(playwright-core@1.66.1)':
-    dependencies:
-      axe-core: 4.14.1
-      playwright-core: 1.66.1
 
   '@babel/code-frame@7.29.17':
     dependencies:

@@ -12,7 +12,7 @@ type StorybookSettings = {
 export function createStorybookConfig(): StorybookSettings {
   return {
     stories: [STORIES],
-    addons: ['@storybook/addon-a11y', '@storybook/addon-vitest', 'storybook-addon-pseudo-states'],
+    addons: ['@storybook/addon-a11y', '@storybook/addon-vitest'],
     framework: '@storybook/react-vite',
     core: { disableTelemetry: true },
     // The app's own page background (global.css) must be what axe and screenshots see.
