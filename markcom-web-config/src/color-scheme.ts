@@ -1,16 +1,10 @@
 import { createElement, useState, type ComponentType, type ReactElement } from 'react';
-import {
-  Navigate,
-  useLocation,
-  useParams,
-  type Location,
-  type Params,
-  type RouteObject,
-} from 'react-router';
+import { Navigate, useLocation, type Location, type Path, type RouteObject } from 'react-router';
 import { ColorScheme } from './config.js';
 
 const ATTRIBUTE: string = 'data-color-scheme';
-const REST_OF_PATH: string = '*';
+/** The first part of an address, such as `/en`. */
+const LANGUAGE: RegExp = /^\/[^/]+/;
 
 /**
  * The CSS rule for each selector; pass every entry to vanilla-extract's `globalStyle`. Written out
@@ -40,13 +34,16 @@ export type ColorSchemeRoutesOptions = {
 export function colorSchemeRoutes(options: ColorSchemeRoutesOptions): RouteObject[] {
   // A component, not a loader: a parent's redirect, such as to a language, has to come first.
   function AddColorScheme(): ReactElement {
-    const { [REST_OF_PATH]: rest = '' }: Readonly<Params> = useParams();
-    const { search, hash }: Location = useLocation();
+    const { pathname, search, hash }: Location = useLocation();
     const [scheme]: [ColorScheme, unknown] = useState((): ColorScheme =>
       matchMedia('(prefers-color-scheme: dark)').matches ? ColorScheme.Dark : ColorScheme.Light,
     );
-    const pathname: string = `${rest === '' ? '.' : '..'}/${[scheme, rest].filter(Boolean).join('/')}`;
-    return createElement(Navigate, { to: { pathname, search, hash }, replace: true });
+    const to: Partial<Path> = {
+      pathname: pathname.replace(LANGUAGE, `$&/${scheme}`),
+      search,
+      hash,
+    };
+    return createElement(Navigate, { to, replace: true });
   }
 
   return [
@@ -61,6 +58,6 @@ export function colorSchemeRoutes(options: ColorSchemeRoutesOptions): RouteObjec
     })),
     // The language's own address is a better match than a path with nothing after it.
     { index: true, Component: AddColorScheme },
-    { path: REST_OF_PATH, Component: AddColorScheme },
+    { path: '*', Component: AddColorScheme },
   ];
 }
