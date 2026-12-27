@@ -26,8 +26,6 @@ export const COLOR_SCHEME_RULES: ReadonlyMap<string, { colorScheme: string }> = 
 ]);
 
 export type ColorSchemeRoutesOptions = {
-  /** Whether the browser asks for dark: `() => matchMedia('(prefers-color-scheme: dark)').matches`. */
-  prefersDark: () => boolean;
   /** Gets the mode for the CSS rules: `document.documentElement`. */
   documentElement: Pick<Element, 'setAttribute'>;
   /** Renders around every page; its Outlet shows the children. */
@@ -44,7 +42,8 @@ export function colorSchemeRoutes(options: ColorSchemeRoutesOptions): RouteObjec
   function AddColorScheme(): ReactElement {
     const { [REST_OF_PATH]: rest = '' }: Readonly<Params> = useParams();
     const { search, hash }: Location = useLocation();
-    const scheme: ColorScheme = options.prefersDark() ? ColorScheme.Dark : ColorScheme.Light;
+    const scheme: ColorScheme =
+      matchMedia('(prefers-color-scheme: dark)').matches ? ColorScheme.Dark : ColorScheme.Light;
     const pathname: string = `${rest === '' ? '.' : '..'}/${[scheme, rest].filter(Boolean).join('/')}`;
     return createElement(Navigate, { to: { pathname, search, hash }, replace: true });
   }

@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react';
 import { createElement } from 'react';
 import { createMemoryRouter, redirect, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COLOR_SCHEME_RULES, colorSchemeRoutes } from './color-scheme.ts';
 
 enum Browser {
@@ -11,6 +11,7 @@ enum Browser {
 }
 
 function open(address: string, browser: Browser) {
+  vi.stubGlobal('matchMedia', () => ({ matches: browser === Browser.Dark }));
   const page = document.createElement('html');
   const router = createMemoryRouter(
     [
@@ -18,7 +19,6 @@ function open(address: string, browser: Browser) {
         path: '/:lang?',
         loader: ({ params }) => (params['lang'] === undefined ? redirect('/en') : null),
         children: colorSchemeRoutes({
-          prefersDark: () => browser === Browser.Dark,
           documentElement: page,
           layout: null,
           children: [
@@ -41,6 +41,10 @@ function cssColorScheme(page: HTMLElement): string | undefined {
 }
 
 describe('colorSchemeRoutes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it.each([
     ['/en', Browser.Dark, '/en/dark'],
     ['/en', Browser.Light, '/en/light'],
