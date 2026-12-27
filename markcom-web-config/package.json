@@ -41,10 +41,6 @@
       "default": "./dist/storybook.mjs"
     },
     "./tsconfig.json": "./tsconfig.json",
-    "./visual-setup": {
-      "types": "./dist/visual-setup.d.mts",
-      "default": "./dist/visual-setup.mjs"
-    },
     "./vitest": {
       "types": "./dist/vitest.d.mts",
       "default": "./dist/vitest.mjs"
@@ -56,7 +52,7 @@
   },
   "prettier": "./prettier.json",
   "scripts": {
-    "build": "tsdown src/color-scheme.ts src/eslint.ts src/hover-accessibility-setup.ts src/playwright.ts src/storybook.ts src/visual-setup.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
+    "build": "tsdown src/color-scheme.ts src/eslint.ts src/hover-accessibility-setup.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --ignore-path ../.gitignore --write . '!pnpm-lock.yaml'",
     "format:check": "prettier --ignore-path ../.gitignore --check . '!pnpm-lock.yaml'",

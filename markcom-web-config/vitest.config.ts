@@ -7,8 +7,14 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     coverage: coverageGate({
       include: ['src/**/*.ts'],
-      // the setup files run only in a site's own stories
-      exclude: ['src/**/*.test.ts', 'src/config.ts', 'src/*-setup.ts'],
+      // these run only in a site's own stories, which Vitest can't cover here
+      exclude: [
+        'src/**/*.test.ts',
+        'src/config.ts',
+        'src/*-setup.ts',
+        'src/page-color-schemes.ts',
+        'src/story-screenshots.ts',
+      ],
     }),
   },
 });

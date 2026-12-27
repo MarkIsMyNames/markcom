@@ -28,6 +28,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run build-storybook
       - name: Accessibility (axe on every story)
         run: pnpm run test:a11y
       - name: Visual regression (every story against visual/__snapshots__)
@@ -38,8 +39,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ui-test-results
-          include-hidden-files: true
-          path: |
-            test-results/
-            .vitest-attachments/
+          path: test-results/
           retention-days: 14

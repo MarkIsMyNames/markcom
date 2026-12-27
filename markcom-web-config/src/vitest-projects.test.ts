@@ -23,21 +23,18 @@ describe('createVitestProjects', () => {
     );
   });
 
-  it.each(['storybook', 'visual'])('turns stories into %s tests', (name) => {
-    expect(projectNamed(name)?.plugins).toContainEqual({ name: 'storybook-test' });
+  it('turns stories into tests', () => {
+    expect(projectNamed('storybook')?.plugins).toContainEqual({ name: 'storybook-test' });
   });
 
-  it.each(['storybook', 'visual'])(
-    'runs %s in headless Chromium in light and dark mode',
-    (name) => {
-      expect(projectNamed(name)?.test?.browser).toMatchObject({
-        enabled: true,
-        headless: true,
-        instances: [
-          { browser: 'chromium', name: `${name}-light` },
-          { browser: 'chromium', name: `${name}-dark` },
-        ],
-      });
-    },
-  );
+  it('runs stories in headless Chromium in light and dark mode', () => {
+    expect(projectNamed('storybook')?.test?.browser).toMatchObject({
+      enabled: true,
+      headless: true,
+      instances: [
+        { browser: 'chromium', name: 'storybook-light' },
+        { browser: 'chromium', name: 'storybook-dark' },
+      ],
+    });
+  });
 });
