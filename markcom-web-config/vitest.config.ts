@@ -7,11 +7,12 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     coverage: coverageGate({
       include: ['src/**/*.ts'],
-      // story-screenshots and page-accessibility run only under Playwright, which Vitest can't cover
+      // story-screenshots and the page- files run only under Playwright, which Vitest can't cover
       exclude: [
         'src/**/*.test.ts',
         'src/config.ts',
         'src/page-accessibility.ts',
+        'src/page-color-schemes.ts',
         'src/story-screenshots.ts',
       ],
     }),

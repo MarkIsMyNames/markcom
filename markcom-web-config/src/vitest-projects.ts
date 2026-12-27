@@ -1,8 +1,10 @@
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import type { TestProjectInlineConfiguration } from 'vitest/config';
+import type { BrowserInstanceOption } from 'vitest/node';
+import { COLOR_SCHEMES } from './config.js';
 
-/** The `unit` project (jsdom, translation keys as text) and the `storybook` one (axe, Chromium). */
+/** The `unit` project (jsdom, translation keys as text) and the `storybook` one (axe, Chromium, light and dark mode). */
 export function createVitestProjects(): TestProjectInlineConfiguration[] {
   return [
     {
@@ -23,8 +25,13 @@ export function createVitestProjects(): TestProjectInlineConfiguration[] {
         browser: {
           enabled: true,
           headless: true,
-          provider: playwright(),
-          instances: [{ browser: 'chromium' }],
+          instances: COLOR_SCHEMES.map(
+            (colorScheme: (typeof COLOR_SCHEMES)[number]): BrowserInstanceOption => ({
+              browser: 'chromium',
+              name: `storybook-${colorScheme}`,
+              provider: playwright({ contextOptions: { colorScheme } }),
+            }),
+          ),
         },
       },
     },

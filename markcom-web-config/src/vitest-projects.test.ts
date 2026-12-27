@@ -27,11 +27,14 @@ describe('createVitestProjects', () => {
     expect(projectNamed('storybook')?.plugins).toContainEqual({ name: 'storybook-test' });
   });
 
-  it('runs stories in headless Chromium', () => {
+  it('runs stories in headless Chromium in light and dark mode', () => {
     expect(projectNamed('storybook')?.test?.browser).toMatchObject({
       enabled: true,
       headless: true,
-      instances: [{ browser: 'chromium' }],
+      instances: [
+        { browser: 'chromium', name: 'storybook-light' },
+        { browser: 'chromium', name: 'storybook-dark' },
+      ],
     });
   });
 });
