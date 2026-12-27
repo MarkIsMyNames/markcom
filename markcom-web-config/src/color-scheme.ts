@@ -1,4 +1,4 @@
-import { createElement, type ComponentType, type ReactElement } from 'react';
+import { createElement, useState, type ComponentType, type ReactElement } from 'react';
 import {
   Navigate,
   useLocation,
@@ -42,8 +42,9 @@ export function colorSchemeRoutes(options: ColorSchemeRoutesOptions): RouteObjec
   function AddColorScheme(): ReactElement {
     const { [REST_OF_PATH]: rest = '' }: Readonly<Params> = useParams();
     const { search, hash }: Location = useLocation();
-    const scheme: ColorScheme =
-      matchMedia('(prefers-color-scheme: dark)').matches ? ColorScheme.Dark : ColorScheme.Light;
+    const [scheme]: [ColorScheme, unknown] = useState((): ColorScheme =>
+      matchMedia('(prefers-color-scheme: dark)').matches ? ColorScheme.Dark : ColorScheme.Light,
+    );
     const pathname: string = `${rest === '' ? '.' : '..'}/${[scheme, rest].filter(Boolean).join('/')}`;
     return createElement(Navigate, { to: { pathname, search, hash }, replace: true });
   }
