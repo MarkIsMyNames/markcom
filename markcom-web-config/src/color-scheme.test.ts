@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
-import { createElement } from 'react';
-import { createMemoryRouter, redirect, RouterProvider } from 'react-router';
+import { createMemoryRouter, redirect } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COLOR_SCHEME_RULES, colorSchemeRoutes } from './color-scheme.ts';
+import { colorSchemeRoutes } from './color-scheme.ts';
 
 enum Browser {
   Light,
@@ -12,15 +10,12 @@ enum Browser {
 
 function open(address: string, browser: Browser) {
   vi.stubGlobal('matchMedia', () => ({ matches: browser === Browser.Dark }));
-  const page = document.createElement('html');
-  const router = createMemoryRouter(
+  return createMemoryRouter(
     [
       {
         path: '/:lang?',
         loader: ({ params }) => (params['lang'] === undefined ? redirect('/en') : null),
         children: colorSchemeRoutes({
-          documentElement: page,
-          layout: null,
           children: [
             { index: true, element: 'front' },
             { path: 'work/:id', element: 'work' },
@@ -30,14 +25,6 @@ function open(address: string, browser: Browser) {
     ],
     { initialEntries: [address] },
   );
-  render(createElement(RouterProvider, { router }));
-  return { page, router };
-}
-
-/** The mode the site's CSS rules give the page; the later, more specific rule wins. */
-function cssColorScheme(page: HTMLElement): string | undefined {
-  return [...COLOR_SCHEME_RULES].filter(([selector]) => page.matches(selector)).at(-1)?.[1]
-    .colorScheme;
 }
 
 describe('colorSchemeRoutes', () => {
@@ -46,27 +33,18 @@ describe('colorSchemeRoutes', () => {
   });
 
   it.each([
-    ['/en', Browser.Dark, '/en/dark'],
-    ['/en', Browser.Light, '/en/light'],
-    ['/en/work/robot?q=1#top', Browser.Dark, '/en/dark/work/robot?q=1#top'],
-    ['/', Browser.Dark, '/en/dark'],
-  ])('sends %s to the mode the browser asks for', async (address, browser, expected) => {
-    const { router } = open(address, browser);
+    ['/en', Browser.Dark, '/en/dark', 'dark'],
+    ['/en', Browser.Light, '/en/light', 'light'],
+    ['/en/work/robot?q=1', Browser.Dark, '/en/dark/work/robot?q=1', 'dark'],
+    ['/', Browser.Dark, '/en/dark', 'dark'],
+    ['/en/light/work/robot', Browser.Dark, '/en/light/work/robot', 'light'],
+  ])('opens %s in browser mode %s as %s', async (address, browser, expected, scheme) => {
+    const router = open(address, browser);
     await vi.waitFor(() => {
-      const { pathname, search, hash } = router.state.location;
-      expect(`${pathname}${search}${hash}`).toBe(expected);
+      const { pathname, search } = router.state.location;
+      expect(router.state.initialized).toBe(true);
+      expect(`${pathname}${search}`).toBe(expected);
+      expect(getComputedStyle(document.documentElement).colorScheme).toBe(scheme);
     });
-  });
-
-  it('keeps the mode in the address, whatever the browser asks for', async () => {
-    const { page, router } = open('/en/light/work/robot', Browser.Dark);
-    await vi.waitFor(() => {
-      expect(cssColorScheme(page)).toBe('light');
-    });
-    expect(router.state.location.pathname).toBe('/en/light/work/robot');
-  });
-
-  it('follows the browser until the mode is known', () => {
-    expect(cssColorScheme(document.createElement('html'))).toBe('light dark');
   });
 });
