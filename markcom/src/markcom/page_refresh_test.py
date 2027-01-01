@@ -1,17 +1,10 @@
 import asyncio
 from contextlib import closing
 
-import httpx
 import pytest
 from nicegui import Event, core, ui
-from nicegui.testing import general
-from nicegui.testing.user import User
 
-from markcom.own_origin import LOOPBACK
 from markcom.page_refresh import announce, keep_current
-from markcom.ui_server import create_app
-
-PORT = 8765
 
 
 class Page:
@@ -36,20 +29,9 @@ def page():
 
 
 @pytest.fixture
-async def user(page, monkeypatch):
-    monkeypatch.setenv("NICEGUI_USER_SIMULATION", "true")
-    # User swaps in own notify and navigate; restore NiceGUI's after.
-    monkeypatch.setattr(ui, "notify", ui.notify)
-    monkeypatch.setattr(ui, "navigate", ui.navigate)
-    with general.nicegui_reset_globals():
-        app = create_app(page.build, "App", LOOPBACK, PORT)
-        async with (
-            app.router.lifespan_context(app),
-            httpx.AsyncClient(
-                transport=httpx.ASGITransport(app), base_url=f"http://{LOOPBACK}:{PORT}"
-            ) as client,
-        ):
-            yield User(client)
+async def user(page, serve):
+    async with serve(page.build) as user:
+        yield user
 
 
 async def test_draws_the_current_value_when_the_page_opens(user):

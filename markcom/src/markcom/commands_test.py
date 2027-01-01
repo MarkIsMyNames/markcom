@@ -2,12 +2,21 @@ import os
 import select
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
+from threading import Event
 
 import pytest
 
-from markcom.commands import CommandFailedError, CommandRunner, SubprocessRunner
+from markcom.commands import (
+    CommandCancelledError,
+    CommandFailedError,
+    CommandRunner,
+    CommandTimeoutError,
+    RunLimits,
+    SubprocessRunner,
+)
 
 PYTHON: str = sys.executable
 MISSING: str = "markcom-no-such-command"
@@ -49,6 +58,17 @@ def is_running(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+# an orphan stays a zombie until init reaps it, so wait on its pidfd instead of polling
+def wait_until_gone(pid: int) -> None:
+    try:
+        pidfd: int = os.pidfd_open(pid)
+    except ProcessLookupError:
+        return
+    with os.fdopen(pidfd, "rb", buffering=0) as process:
+        ended, _, _ = select.select([process], [], [], READY_TIMEOUT_SECONDS)
+        assert ended, "process still running"
 
 
 def run_args(runner: CommandRunner, args: list[str]) -> None:
@@ -130,3 +150,47 @@ def test_background_kills_process_ignoring_terminate(runner: CommandRunner, pid_
 def test_check_returncode_raises_command_failed_on_nonzero_exit(runner: CommandRunner) -> None:
     with pytest.raises(CommandFailedError):
         runner.run([PYTHON, "-c", "raise SystemExit(3)"]).check_returncode()
+
+
+LONG_LIMIT: timedelta = timedelta(minutes=5)
+# parent starts a child of its own, which reports its pid, and waits for it
+PARENT_OF_SLEEPER: str = (
+    "import subprocess, sys; "
+    f"subprocess.run([sys.executable, '-c', {SLEEPER!r}, sys.argv[1]], check=False)"
+)
+
+
+def test_a_limited_run_that_finishes_in_time_returns_its_output(runner: CommandRunner) -> None:
+    script: str = "import sys, time; time.sleep(0.3); print(sys.stdin.read()); exit(4)"
+    completed = runner.run([PYTHON, "-c", script], "given", RunLimits(LONG_LIMIT, Event()))
+    assert (completed.returncode, completed.stdout) == (4, "given\n")
+
+
+def test_a_run_past_its_time_limit_is_stopped(runner: CommandRunner) -> None:
+    limits: RunLimits = RunLimits(timedelta(milliseconds=200), Event())
+    with pytest.raises(CommandTimeoutError):
+        runner.run([PYTHON, "-c", "import time; time.sleep(600)"], limits=limits)
+
+
+@pytest.mark.parametrize("script", [SLEEPER, TERM_IGNORER, PARENT_OF_SLEEPER])
+def test_cancelling_a_run_stops_the_program_and_any_it_started(
+    runner: CommandRunner, pid_fifo: Path, script: str
+) -> None:
+    limits: RunLimits = RunLimits(LONG_LIMIT, Event())
+    with ThreadPoolExecutor() as pool:
+        running = pool.submit(runner.run, [PYTHON, "-c", script, str(pid_fifo)], limits=limits)
+        pid: int = read_pid(pid_fifo)
+        limits.cancelled.set()
+        with pytest.raises(CommandCancelledError):
+            running.result()
+    wait_until_gone(pid)
+
+
+def test_a_run_cancelled_beforehand_does_not_start(runner: CommandRunner, tmp_path: Path) -> None:
+    limits: RunLimits = RunLimits(LONG_LIMIT, Event())
+    limits.cancelled.set()
+    started: Path = tmp_path / "started"
+    script: str = "import sys; open(sys.argv[1], 'w')"
+    with pytest.raises(CommandCancelledError):
+        runner.run([PYTHON, "-c", script, str(started)], limits=limits)
+    assert not started.exists()

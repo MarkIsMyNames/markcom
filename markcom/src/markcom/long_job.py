@@ -1,0 +1,64 @@
+import logging
+from collections.abc import Callable
+from threading import Event
+
+from nicegui import run, ui
+
+from markcom.commands import CommandCancelledError
+
+logger: logging.Logger = logging.getLogger(__name__)
+
+
+class JobRunningError(RuntimeError): ...
+
+
+class LongJob:
+    """Runs on a worker thread. Pages poll its attributes, so it never touches their elements."""
+
+    def __init__(self, work: Callable[["LongJob"], None]) -> None:
+        self._work: Callable[[LongJob], None] = work
+        self.cancelled: Event = Event()
+        self.fraction: float = 0.0
+        self.failures: tuple[str, ...] = ()
+        self.is_running: bool = False
+
+    def report_progress(self, fraction: float) -> None:
+        self.fraction = fraction
+
+    def report_failure(self, failure: str) -> None:
+        logger.warning("part of the job failed: %s", failure)
+        self.failures = (*self.failures, failure)
+
+    def cancel(self) -> None:
+        logger.info("job cancelled")
+        self.cancelled.set()
+
+    async def run(self) -> None:
+        if self.is_running:
+            raise JobRunningError
+        self.cancelled.clear()
+        self.fraction = 0.0
+        self.failures = ()
+        self.is_running = True
+        logger.info("job started")
+        try:
+            await run.io_bound(self._work, self)
+        except CommandCancelledError:
+            logger.info("job stopped by its cancellation")
+        except Exception as error:
+            logger.exception("job failed")
+            self.failures = (*self.failures, str(error) or type(error).__name__)
+        finally:
+            # quitting leaves the worker thread running, and the process waits for it
+            self.cancelled.set()
+            self.is_running = False
+            logger.info("job ended at %.0f%%", self.fraction * 100)
+
+
+def draw_job(job: LongJob) -> None:
+    with ui.row().classes("w-full items-center no-wrap").bind_visibility_from(job, "is_running"):
+        ui.linear_progress(show_value=False).bind_value_from(job, "fraction")
+        ui.button(icon="cancel", on_click=job.cancel).mark("cancel-job")
+    ui.label().classes("text-negative whitespace-pre-line").bind_text_from(
+        job, "failures", backward="\n".join
+    ).mark("job-failures")

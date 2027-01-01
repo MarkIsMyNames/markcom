@@ -1,7 +1,7 @@
 [project]
 name = "markcom"
 version = "0.13.0"
-description = "Shared code for Python projects: typed config, .env secrets, logging and the entry-point runner; with the desktop extra, notifications; with the window extra, a tray icon and a web frontend in its own window; with the web extra, a loopback Host/Origin guard; with the nicegui extra, a NiceGUI UI served on its own thread."
+description = "Shared code for Python projects: typed config, .env secrets, logging and the entry-point runner; with the desktop extra, notifications; with the window extra, a tray icon and a web frontend in its own window; with the web extra, a loopback Host/Origin guard; with the nicegui extra, a NiceGUI UI served on its own thread, a settings form and a long-job panel."
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.14",
@@ -85,7 +85,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"*_test.py" = [
+"{*_test,conftest}.py" = [
     "S101",    # assert is how pytest checks
     "ANN",     # tests are exempt from annotations
     "PLR2004", # tests are black box and use plain literals
