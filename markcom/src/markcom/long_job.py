@@ -1,5 +1,6 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from threading import Event
 
 from nicegui import run, ui
@@ -40,6 +41,11 @@ class LongJob:
         self.cancelled.set()
 
     async def run(self) -> None:
+        with self._running():
+            await run.io_bound(self._work, self)
+
+    @contextmanager
+    def _running(self) -> Iterator[None]:
         if self.is_running:
             raise JobRunningError
         self.cancelled.clear()
@@ -48,7 +54,7 @@ class LongJob:
         self.is_running = True
         logger.info("job started")
         try:
-            await run.io_bound(self._work, self)
+            yield
         except CommandCancelledError:
             logger.info("job stopped by its cancellation")
         except Exception as error:
