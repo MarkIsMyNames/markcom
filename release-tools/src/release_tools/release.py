@@ -4,6 +4,7 @@ from pathlib import Path
 
 from git import GitCommandError, Repo
 from github_action_utils import echo, error, set_output
+from markcom.commands import CommandFailedError, CommandRunner, SubprocessRunner
 from markcom.config import ConfigError
 from markcom.runner import run
 from markcom.secrets import NoSecrets
@@ -13,8 +14,10 @@ from release_tools.config import CONFIG_PATH, Labels, ToolConfig
 from release_tools.libraries import (
     HEAD,
     MAIN,
+    NPM,
     REMOTE,
     REMOTE_MAIN,
+    UV,
     Library,
     VersionError,
     load_libraries,
@@ -59,9 +62,14 @@ def _next_version(repo: Repo, library: Library, level: BumpLevel) -> Version | N
     return None
 
 
-def _publish(repo: Repo, releases: list[tuple[Library, Version]], config: ToolConfig) -> list[str]:
+def _publish(
+    repo: Repo,
+    releases: list[tuple[Library, Version]],
+    config: ToolConfig,
+    runner: CommandRunner,
+) -> list[str]:
     for library, version in releases:
-        library.write_version(Path(repo.working_dir), version)
+        library.write_version(Path(repo.working_dir), version, runner)
     # the bot commits and tags; CI's checkout has no git identity of its own
     with repo.config_writer() as git_config:
         git_config.set_value(GIT_USER, GIT_NAME, config.bot.name)
@@ -96,7 +104,8 @@ def _release(config: ToolConfig, _secrets: NoSecrets) -> None:
     if not releases:
         echo("nothing to release")
         return
-    set_output(TAGS_OUTPUT, TAG_SEPARATOR.join(_publish(repo, releases, config)))
+    runner: CommandRunner = SubprocessRunner(frozenset({UV, NPM}), os.environ)
+    set_output(TAGS_OUTPUT, TAG_SEPARATOR.join(_publish(repo, releases, config, runner)))
     for library, version in releases:
         echo(f"released {library.config.name} {version}")
 
@@ -107,6 +116,9 @@ def main() -> int:
     except ConfigError as failure:
         error(f"release failed: {failure}")
         return os.EX_CONFIG
+    except CommandFailedError as failure:
+        error(f"release failed: {failure} {failure.stderr}")
+        return os.EX_SOFTWARE
     except (ReleaseError, VersionError, GitCommandError) as failure:
         error(f"release failed: {failure}")
         return os.EX_SOFTWARE

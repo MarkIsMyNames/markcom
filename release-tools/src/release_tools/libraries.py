@@ -2,14 +2,12 @@ import json
 import tomllib
 from abc import ABC, abstractmethod
 from pathlib import Path, PurePosixPath
-from typing import Any, ClassVar, override
+from typing import ClassVar, override
 
 from git import GitCommandError, Repo
+from markcom.commands import CommandRunner
 from markcom.config import load_config
 from semver import Version
-from tomlkit.items import AoT, Table
-from tomlkit.toml_document import TOMLDocument
-from tomlkit.toml_file import TOMLFile
 
 from release_tools.config import LibraryConfig, LibraryKind, ReleaseConfig
 
@@ -21,16 +19,13 @@ REMOTE_MAIN: str = f"{REMOTE}/{MAIN}"
 
 CODE_FOLDER: str = "src"
 PYPROJECT: str = "pyproject.toml"
-UV_LOCK: str = "uv.lock"
+UV: str = "uv"
+NPM: str = "npm"
 PACKAGE_JSON: str = "package.json"
 # a CMake library keeps its version in this one-line file, which its CMakeLists.txt reads
 VERSION_FILE: str = "VERSION"
 VERSION_KEY: str = "version"
-NAME_KEY: str = "name"
 PROJECT_TABLE: str = "project"
-UV_LOCK_PACKAGES: str = "package"
-# package.json's usual indent
-PACKAGE_JSON_INDENT: int = 2
 
 
 class VersionError(ValueError): ...
@@ -94,7 +89,7 @@ class Library(ABC):
     def _version(manifest: str) -> str: ...
 
     @abstractmethod
-    def write_version(self, root: Path, version: Version) -> None: ...
+    def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None: ...
 
 
 class PythonLibrary(Library):
@@ -107,18 +102,12 @@ class PythonLibrary(Library):
         return str(tomllib.loads(manifest)[PROJECT_TABLE][VERSION_KEY])
 
     @override
-    def write_version(self, root: Path, version: Version) -> None:
-        pyproject_file: TOMLFile = TOMLFile(root / self._folder / self.manifest)
-        pyproject: TOMLDocument = pyproject_file.read()
-        project: Table = pyproject[PROJECT_TABLE]
-        project[VERSION_KEY] = str(version)
-        pyproject_file.write(pyproject)
-        lock_file: TOMLFile = TOMLFile(root / self._folder / UV_LOCK)
-        lock: TOMLDocument = lock_file.read()
-        packages: AoT = lock[UV_LOCK_PACKAGES]
-        own: Table = next(package for package in packages if package[NAME_KEY] == project[NAME_KEY])
-        own[VERSION_KEY] = str(version)
-        lock_file.write(lock)
+    def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
+        # sets uv.lock's copy too
+        folder: str = str(root / self._folder)
+        runner.run(
+            [UV, "version", "--no-sync", "--directory", folder, str(version)]
+        ).check_returncode()
 
 
 class PnpmLibrary(Library):
@@ -131,12 +120,15 @@ class PnpmLibrary(Library):
         return str(json.loads(manifest)[VERSION_KEY])
 
     @override
-    def write_version(self, root: Path, version: Version) -> None:
-        manifest_path: Path = root / self._folder / self.manifest
-        manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding=ENCODING))
-        manifest[VERSION_KEY] = str(version)
-        text: str = json.dumps(manifest, indent=PACKAGE_JSON_INDENT, ensure_ascii=False)
-        manifest_path.write_text(f"{text}\n", encoding=ENCODING)
+    def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
+        # a first release declares its version already
+        options: tuple[str, ...] = (
+            "--no-git-tag-version",
+            "--allow-same-version",
+            "--ignore-scripts",
+        )
+        folder: str = str(root / self._folder)
+        runner.run([NPM, "version", *options, "--prefix", folder, str(version)]).check_returncode()
 
 
 class CMakeLibrary(Library):
@@ -150,7 +142,7 @@ class CMakeLibrary(Library):
         return manifest.strip()
 
     @override
-    def write_version(self, root: Path, version: Version) -> None:
+    def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
         (root / self._folder / self.manifest).write_text(f"{version}\n", encoding=ENCODING)
 
 

@@ -8,7 +8,6 @@ dependencies = [
     "gitpython>=3.2.1",
     "markcom",
     "semver>=3.0",
-    "tomlkit>=0.15.2",
 ]
 
 [project.scripts]
