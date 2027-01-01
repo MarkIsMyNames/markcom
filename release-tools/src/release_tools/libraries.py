@@ -10,6 +10,7 @@ from markcom.config import StrictModel
 from pydantic import Field
 from semver import Version
 
+ENCODING: str = "utf-8"
 HEAD: str = "HEAD"
 REMOTE: str = "origin"
 MAIN: str = "main"
@@ -18,6 +19,10 @@ REMOTE_MAIN: str = f"{REMOTE}/{MAIN}"
 CODE_FOLDER: str = "src"
 UV: str = "uv"
 NPM: str = "npm"
+
+PROJECT_TABLE: str = "project"
+# names the manifests' key, and the uv and npm command that sets it
+VERSION: str = "version"
 
 
 class VersionError(ValueError): ...
@@ -60,7 +65,6 @@ class Library(StrictModel, ABC):
 
     def changed(self, repo: Repo, since: str, until: str) -> bool:
         folder: PurePosixPath = PurePosixPath(self.path)
-        # in a git glob, **/ matches any depth, even none
         return bool(
             repo.git.diff(
                 "--name-only",
@@ -93,14 +97,14 @@ class PythonLibrary(Library):
     @override
     @staticmethod
     def _read_version(manifest: str) -> str:
-        return str(tomllib.loads(manifest)["project"]["version"])
+        return str(tomllib.loads(manifest)[PROJECT_TABLE][VERSION])
 
     @override
     def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
         # sets uv.lock's copy too
         folder: str = str(root / self.path)
         runner.run(
-            [UV, "version", "--no-sync", "--directory", folder, str(version)]
+            [UV, VERSION, "--no-sync", "--directory", folder, str(version)]
         ).check_returncode()
 
 
@@ -113,7 +117,7 @@ class PnpmLibrary(Library):
     @override
     @staticmethod
     def _read_version(manifest: str) -> str:
-        return str(json.loads(manifest)["version"])
+        return str(json.loads(manifest)[VERSION])
 
     @override
     def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
@@ -124,7 +128,7 @@ class PnpmLibrary(Library):
             "--ignore-scripts",
         )
         folder: str = str(root / self.path)
-        runner.run([NPM, "version", *options, "--prefix", folder, str(version)]).check_returncode()
+        runner.run([NPM, VERSION, *options, "--prefix", folder, str(version)]).check_returncode()
 
 
 class CMakeLibrary(Library):
@@ -142,7 +146,7 @@ class CMakeLibrary(Library):
 
     @override
     def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
-        (root / self.path / self.manifest).write_text(f"{version}\n", encoding="utf-8")
+        (root / self.path / self.manifest).write_text(f"{version}\n", encoding=ENCODING)
 
 
 class ReleaseConfig(StrictModel):

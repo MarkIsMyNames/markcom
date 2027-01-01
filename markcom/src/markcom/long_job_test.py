@@ -6,7 +6,7 @@ import pytest
 from nicegui import ui
 
 from markcom.commands import CommandCancelledError
-from markcom.long_job import JobRunningError, LongJob, draw_job
+from markcom.long_job import CANCEL_MARKER, JobRunningError, LongJob, draw_job
 
 WAIT_SECONDS = 10
 # 0.1 s each, and pages redraw every binding_refresh_sec
@@ -67,8 +67,8 @@ async def test_the_cancel_button_stops_the_job_without_a_failure(serve):
     async with serve(lambda: draw_job(job)) as user:
         await user.open("/")
         async with started(job):
-            await user.should_see(marker="cancel-job", retries=REDRAW_RETRIES)
-            user.find(marker="cancel-job").click()
+            await user.should_see(marker=CANCEL_MARKER, retries=REDRAW_RETRIES)
+            user.find(marker=CANCEL_MARKER).click()
     assert not job.is_running
     assert job.failures == ()
 

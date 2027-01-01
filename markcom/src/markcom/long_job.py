@@ -8,6 +8,12 @@ from markcom.commands import CommandCancelledError
 
 logger: logging.Logger = logging.getLogger(__name__)
 
+NO_PROGRESS: float = 0.0
+CANCEL_ICON: str = "cancel"
+CANCEL_MARKER: str = "cancel-job"
+PANEL_STYLE: str = "w-full items-center no-wrap"
+FAILURES_STYLE: str = "text-negative whitespace-pre-line"
+
 
 class JobRunningError(RuntimeError): ...
 
@@ -18,7 +24,7 @@ class LongJob:
     def __init__(self, work: Callable[["LongJob"], None]) -> None:
         self._work: Callable[[LongJob], None] = work
         self.cancelled: Event = Event()
-        self.fraction: float = 0.0
+        self.fraction: float = NO_PROGRESS
         self.failures: tuple[str, ...] = ()
         self.is_running: bool = False
 
@@ -37,7 +43,7 @@ class LongJob:
         if self.is_running:
             raise JobRunningError
         self.cancelled.clear()
-        self.fraction = 0.0
+        self.fraction = NO_PROGRESS
         self.failures = ()
         self.is_running = True
         logger.info("job started")
@@ -52,13 +58,11 @@ class LongJob:
             # quitting leaves the worker thread running, and the process waits for it
             self.cancelled.set()
             self.is_running = False
-            logger.info("job ended at %.0f%%", self.fraction * 100)
+            logger.info("job ended, fraction done %.2f", self.fraction)
 
 
 def draw_job(job: LongJob) -> None:
-    with ui.row().classes("w-full items-center no-wrap").bind_visibility_from(job, "is_running"):
+    with ui.row().classes(PANEL_STYLE).bind_visibility_from(job, "is_running"):
         ui.linear_progress(show_value=False).bind_value_from(job, "fraction")
-        ui.button(icon="cancel", on_click=job.cancel).mark("cancel-job")
-    ui.label().classes("text-negative whitespace-pre-line").bind_text_from(
-        job, "failures", backward="\n".join
-    ).mark("job-failures")
+        ui.button(icon=CANCEL_ICON, on_click=job.cancel).mark(CANCEL_MARKER)
+    ui.label().classes(FAILURES_STYLE).bind_text_from(job, "failures", backward="\n".join)

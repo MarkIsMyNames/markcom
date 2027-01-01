@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable
 from functools import partial
+from pathlib import PurePosixPath
 from typing import Any
 
 from nicegui import ui
@@ -11,25 +12,33 @@ from markcom.config import StrictModel
 
 logger: logging.Logger = logging.getLogger(__name__)
 
+# JSON schema's own key names, which pydantic has no constants for
+SCHEMA_DEFINITIONS: str = "$defs"
+SCHEMA_PROPERTIES: str = "properties"
+SCHEMA_REFERENCE: str = "$ref"
 LIMIT_SYMBOLS: dict[str, str] = {
     "exclusiveMinimum": ">",
     "minimum": "≥",
     "exclusiveMaximum": "<",
     "maximum": "≤",
 }
+HINT_SEPARATOR: str = "; "
+GROUP_TITLE_STYLE: str = "text-h6"
 
 
 def _describe_fields(group: StrictModel, defaults: StrictModel) -> dict[str, str]:
     schema: JsonSchemaValue = type(group).model_json_schema()
-    definitions: JsonSchemaValue = schema.get("$defs", {})
+    definitions: JsonSchemaValue = schema.get(SCHEMA_DEFINITIONS, {})
 
     # a type alias, such as markcom's Seconds, holds its limits in a shared definition
     def find_limits(field: JsonSchemaValue) -> JsonSchemaValue:
-        definition: JsonSchemaValue = definitions.get(field.get("$ref", "").rpartition("/")[2], {})
+        definition: JsonSchemaValue = definitions.get(
+            PurePosixPath(field.get(SCHEMA_REFERENCE, "")).name, {}
+        )
         return definition | field
 
     return {
-        name: "; ".join(
+        name: HINT_SEPARATOR.join(
             [
                 f"{symbol} {limits[limit]}"
                 for limits in [find_limits(field)]
@@ -38,7 +47,7 @@ def _describe_fields(group: StrictModel, defaults: StrictModel) -> dict[str, str
             ]
             + [f"default {getattr(defaults, name)}"]
         )
-        for name, field in schema["properties"].items()
+        for name, field in schema[SCHEMA_PROPERTIES].items()
     }
 
 
@@ -67,7 +76,7 @@ def draw_settings[TSettings: StrictModel](
     for group_name, group_field in type(settings).model_fields.items():
         group: StrictModel = getattr(settings, group_name)
         hints: dict[str, str] = _describe_fields(group, getattr(defaults, group_name))
-        ui.label(group_field.title or group_name).classes("text-h6")
+        ui.label(group_field.title or group_name).classes(GROUP_TITLE_STYLE)
         for name, field in type(group).model_fields.items():
             ui.number(
                 field.title or name,
