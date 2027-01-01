@@ -33,7 +33,7 @@ class LongJob:
 
     def report_failure(self, failure: str) -> None:
         logger.warning("part of the job failed: %s", failure)
-        self.failures = (*self.failures, failure)
+        self.failures += (failure,)
 
     def cancel(self) -> None:
         logger.info("job cancelled")
@@ -53,7 +53,7 @@ class LongJob:
             logger.info("job stopped by its cancellation")
         except Exception as error:
             logger.exception("job failed")
-            self.failures = (*self.failures, str(error) or type(error).__name__)
+            self.failures += (str(error) or type(error).__name__,)
         finally:
             # quitting leaves the worker thread running, and the process waits for it
             self.cancelled.set()
