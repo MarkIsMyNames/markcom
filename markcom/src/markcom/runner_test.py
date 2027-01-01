@@ -23,7 +23,7 @@ def config_path(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("API_TOKEN", "t")
     path = tmp_path / "config.json"
-    path.write_text(json.dumps({"log_level": "DEBUG", "greeting": "Dia duit"}), encoding="utf-8")
+    path.write_bytes(json.dumps({"log_level": "DEBUG", "greeting": "Dia duit"}).encode())
     return path
 
 
@@ -63,7 +63,7 @@ def test_lets_errors_from_main_propagate(config_path):
 
 def test_reads_variables_from_a_dotenv_file(config_path, monkeypatch):
     monkeypatch.delenv("API_TOKEN")
-    (config_path.parent / ".env").write_text("API_TOKEN=from-file\n", encoding="utf-8")
+    (config_path.parent / ".env").write_bytes(b"API_TOKEN=from-file\n")
     received = []
     run(
         lambda _config, secrets: received.append(secrets.api_token.get_secret_value()),
@@ -90,9 +90,9 @@ def test_reads_the_dotenv_file_beside_the_config_not_the_working_directory(
     monkeypatch.delenv("API_TOKEN")
     app = tmp_path / "app"
     app.mkdir()
-    (app / "config.json").write_text(config_path.read_text(encoding="utf-8"), encoding="utf-8")
-    (app / ".env").write_text("API_TOKEN=beside-config\n", encoding="utf-8")
-    (tmp_path / ".env").write_text("API_TOKEN=working-directory\n", encoding="utf-8")
+    (app / "config.json").write_bytes(config_path.read_bytes())
+    (app / ".env").write_bytes(b"API_TOKEN=beside-config\n")
+    (tmp_path / ".env").write_bytes(b"API_TOKEN=working-directory\n")
     received = []
     run(
         lambda _config, secrets: received.append(secrets.api_token.get_secret_value()),

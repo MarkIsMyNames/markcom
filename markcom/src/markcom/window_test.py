@@ -54,7 +54,7 @@ class RecordingHandler(SimpleHTTPRequestHandler):
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("site")
-    (folder / "index.html").write_text("<title>Home</title>", encoding="utf-8")
+    (folder / "index.html").write_bytes(b"<title>Home</title>")
     requests = []
 
     class Handler(RecordingHandler):
@@ -281,7 +281,7 @@ def run_an_app_that_quits_with_its_window_open(folder, icon):
 
 
 def test_quitting_the_app_ends_an_open_windows_process_first(tmp_path, icon):
-    (tmp_path / "index.html").write_text("<title>Home</title>", encoding="utf-8")
+    (tmp_path / "index.html").write_bytes(b"<title>Home</title>")
     child = multiprocessing.get_context("spawn").Process(
         target=run_an_app_that_quits_with_its_window_open, args=(tmp_path, icon)
     )

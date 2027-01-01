@@ -59,8 +59,8 @@ def test_refuses_to_save_invalid_settings_and_keeps_the_old_ones(store):
 
 def test_a_reader_part_way_through_the_old_file_still_gets_all_of_it(store, path):
     store.save(ExampleSettings(runs=7))
-    old = path.read_text(encoding="utf-8")
-    with path.open(encoding="utf-8") as reader:
+    old = path.read_bytes()
+    with path.open("rb") as reader:
         store.save(ExampleSettings(runs=8))
         assert reader.read() == old
 

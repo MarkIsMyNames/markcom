@@ -59,7 +59,7 @@ def serve(folder, handler):
 @pytest.fixture(scope="module")
 def other_site(tmp_path_factory):
     folder = tmp_path_factory.mktemp("other")
-    (folder / "inner.html").write_text("<title>Inner</title>", encoding="utf-8")
+    (folder / "inner.html").write_bytes(b"<title>Inner</title>")
     requests = []
 
     class Handler(RecordingHandler):
@@ -83,11 +83,10 @@ def site(tmp_path_factory, other_site):
         '<a id=mail href="mailto:a@example.org">a</a>'
         '<a id=smb href="smb://fileserver/share">f</a>'
     )
-    (folder / "index.html").write_text(f"<title>Home</title>{links}", encoding="utf-8")
-    (folder / "two.html").write_text("<title>Two</title>", encoding="utf-8")
-    (folder / "frame.html").write_text(
-        f'<title>Frame</title><iframe src="{other_site.url}/inner.html"></iframe>',
-        encoding="utf-8",
+    (folder / "index.html").write_bytes(f"<title>Home</title>{links}".encode())
+    (folder / "two.html").write_bytes(b"<title>Two</title>")
+    (folder / "frame.html").write_bytes(
+        f'<title>Frame</title><iframe src="{other_site.url}/inner.html"></iframe>'.encode()
     )
     server, base = serve(folder, QuietHandler)
     yield base
