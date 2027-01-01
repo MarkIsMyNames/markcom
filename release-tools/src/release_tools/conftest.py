@@ -53,7 +53,7 @@ class Clone:
             config.set_value("user", "email", "test@example.com")
         self.path = Path(self.repo.working_dir)
         # Tests' own library list: never depend on repository's release.json.
-        self.write("release.json", json.dumps(MARKCOM_LIBRARIES, indent=2) + "\n")
+        self.write("release.json", json.dumps(MARKCOM_LIBRARIES) + "\n")
         self.repo.git.add("release.json")
         self.repo.git.commit("-m", "release config")
         self.repo.git.push("origin", "HEAD:main")
@@ -85,7 +85,7 @@ class Clone:
         path = self.path / relative
         data = json.loads(path.read_text(encoding="utf-8"))
         change(data)
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
 
     def append(self, relative: str, text: str) -> None:
         with (self.path / relative).open("a", encoding="utf-8") as file:

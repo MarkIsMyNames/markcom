@@ -6,7 +6,6 @@ from markcom.config import StrictModel, load_config
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-ENCODING: str = "utf-8"
 JSON_INDENT: int = 2
 
 
@@ -28,6 +27,6 @@ class SettingsStore[TSettings: StrictModel]:
         # same folder, so the rename stays on one filesystem and is atomic
         with TemporaryDirectory(dir=self._path.parent, prefix=f".{self._path.name}-") as folder:
             written: Path = Path(folder) / self._path.name
-            _ = written.write_text(content, encoding=ENCODING)
+            _ = written.write_bytes(content.encode())
             _ = written.replace(self._path)
         logger.info("saved %s", self._path)

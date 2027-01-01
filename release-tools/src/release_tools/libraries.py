@@ -10,7 +10,6 @@ from markcom.config import StrictModel
 from pydantic import Field
 from semver import Version
 
-ENCODING: str = "utf-8"
 HEAD: str = "HEAD"
 REMOTE: str = "origin"
 MAIN: str = "main"
@@ -146,7 +145,7 @@ class CMakeLibrary(Library):
 
     @override
     def write_version(self, root: Path, version: Version, runner: CommandRunner) -> None:
-        (root / self.path / self.manifest).write_text(f"{version}\n", encoding=ENCODING)
+        (root / self.path / self.manifest).write_bytes(f"{version}\n".encode())
 
 
 class ReleaseConfig(StrictModel):
