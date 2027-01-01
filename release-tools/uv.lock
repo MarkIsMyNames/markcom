@@ -1039,6 +1039,7 @@ dependencies = [
     { name = "github-action-utils" },
     { name = "gitpython" },
     { name = "markcom" },
+    { name = "pydantic" },
     { name = "semver" },
 ]
 
@@ -1057,6 +1058,7 @@ requires-dist = [
     { name = "github-action-utils", specifier = ">=2.0" },
     { name = "gitpython", specifier = ">=3.2.1" },
     { name = "markcom", git = "https://github.com/MarkIsMyNames/markcom?subdirectory=markcom&tag=markcom-v0.12.0" },
+    { name = "pydantic", specifier = ">=2.14" },
     { name = "semver", specifier = ">=3.0" },
 ]
 

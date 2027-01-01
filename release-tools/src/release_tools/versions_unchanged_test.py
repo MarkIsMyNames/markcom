@@ -30,7 +30,7 @@ def test_unchanged_versions_pass(clone):
         ),
         (
             lambda clone: clone.set_pnpm_version("markcom-web-config", "1.0"),
-            "markcom-web-config: version 1.0 is not of the form X.Y.Z",
+            "could not read markcom-web-config's version at HEAD",
         ),
         (
             lambda clone: clone.write("markcom-i18n/package.json", "{ broken"),
