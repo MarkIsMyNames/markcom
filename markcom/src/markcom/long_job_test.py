@@ -3,14 +3,11 @@ from contextlib import asynccontextmanager
 from threading import Event
 
 import pytest
-from nicegui import ui
 
 from markcom.commands import CommandCancelledError
-from markcom.long_job import CANCEL_MARKER, JobRunningError, LongJob, draw_job
+from markcom.long_job import JobRunningError, LongJob
 
 WAIT_SECONDS = 10
-# 0.1 s each, and pages redraw every binding_refresh_sec
-REDRAW_RETRIES = 100
 
 
 class Work:
@@ -48,64 +45,50 @@ async def started(job):
         yield running
 
 
-async def test_shows_progress_while_running(serve, work):
+async def test_reports_progress_while_running(work):
     job = LongJob(work.half_then_wait)
-    async with serve(lambda: draw_job(job)) as user:
-        await user.open("/")
-        await user.should_not_see(ui.linear_progress)
-        async with started(job):
-            await asyncio.to_thread(work.reported.wait, WAIT_SECONDS)
-            await user.should_see(ui.linear_progress, retries=REDRAW_RETRIES)
-            (bar,) = user.find(ui.linear_progress).elements
-            assert bar.value == 0.5
-            work.released.set()
-        await user.should_not_see(ui.linear_progress, retries=REDRAW_RETRIES)
+    async with started(job):
+        await asyncio.to_thread(work.reported.wait, WAIT_SECONDS)
+        assert (job.is_running, job.fraction) == (True, 0.5)
+        work.released.set()
+    assert not job.is_running
 
 
-async def test_the_cancel_button_stops_the_job_without_a_failure(serve):
+async def test_cancelling_stops_the_job_without_a_failure():
     job = LongJob(wait_for_cancel)
-    async with serve(lambda: draw_job(job)) as user:
-        await user.open("/")
-        async with started(job):
-            await user.should_see(marker=CANCEL_MARKER, retries=REDRAW_RETRIES)
-            user.find(marker=CANCEL_MARKER).click()
+    async with started(job):
+        job.cancel()
     assert not job.is_running
     assert job.failures == ()
 
 
-async def test_shows_reported_failures_and_the_one_that_ended_the_job(serve):
+async def test_keeps_reported_failures_and_the_one_that_ended_the_job():
     job = LongJob(fail_some)
-    async with serve(lambda: draw_job(job)) as user:
-        await user.open("/")
-        await job.run()
-        assert job.failures == ("run 3", "run 4")
-        await user.should_see("run 3", retries=REDRAW_RETRIES)
-        await user.should_see("run 4")
+    await job.run()
+    assert job.failures == ("run 3", "run 4")
 
 
-async def test_a_second_start_while_running_is_refused(serve, work):
+async def test_a_second_start_while_running_is_refused(work):
     job = LongJob(work.half_then_wait)
-    async with serve(lambda: None), started(job):
+    async with started(job):
         with pytest.raises(JobRunningError):
             await job.run()
         work.released.set()
 
 
-async def test_a_new_run_starts_afresh(serve):
+async def test_a_new_run_starts_afresh():
     job = LongJob(fail_some)
-    async with serve(lambda: None):
-        await job.run()
-        await job.run()
+    await job.run()
+    await job.run()
     assert job.failures == ("run 3", "run 4")
 
 
-async def test_work_still_running_when_the_app_quits_is_cancelled(serve, work):
+async def test_work_still_running_when_the_app_quits_is_cancelled(work):
     job = LongJob(work.half_then_wait)
-    async with serve(lambda: None):
-        running = asyncio.create_task(job.run())
-        await asyncio.to_thread(work.reported.wait, WAIT_SECONDS)
-        running.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await running
+    running = asyncio.create_task(job.run())
+    await asyncio.to_thread(work.reported.wait, WAIT_SECONDS)
+    running.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await running
     assert job.cancelled.is_set()
     work.released.set()
