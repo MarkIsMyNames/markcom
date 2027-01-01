@@ -31,7 +31,6 @@ class ExampleSettings(StrictModel):
         return self
 
 
-DEFAULTS = ExampleSettings(rail=Rail(length=6, tilt=0, burn=3), risk=Risk(runs=500))
 CURRENT = ExampleSettings(rail=Rail(length=8, tilt=0, burn=3), risk=Risk(runs=500))
 
 
@@ -58,7 +57,7 @@ def store():
 
 @pytest.fixture
 async def user(serve, store):
-    async with serve(lambda: draw_settings(store.load, store.save, DEFAULTS)) as user:
+    async with serve(lambda: draw_settings(store.load, store.save)) as user:
         await user.open("/")
         yield user
 
@@ -81,12 +80,12 @@ async def test_shows_each_name_and_unit(user, name):
 @pytest.mark.parametrize(
     ("value", "hint"),
     [
-        (8, "> 0; ≤ 100; default 6.0"),
-        (0, "≥ 0; < 90; default 0.0"),
-        (3, "> 0; default 3.0"),
+        (8, "> 0; ≤ 100"),
+        (0, "≥ 0; < 90"),
+        (3, "> 0"),
     ],
 )
-async def test_shows_the_range_and_default(user, value, hint):
+async def test_shows_the_range(user, value, hint):
     assert find_input(user, value).props["hint"] == hint
 
 

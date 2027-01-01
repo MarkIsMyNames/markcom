@@ -26,11 +26,12 @@ def path(tmp_path):
 
 @pytest.fixture
 def store(path):
-    return SettingsStore(path, ExampleSettings())
+    return SettingsStore(path, ExampleSettings)
 
 
-def test_gives_the_defaults_when_no_file_exists(store, path):
-    assert store.load() == ExampleSettings()
+def test_rejects_a_missing_file_and_does_not_create_it(store, path):
+    with pytest.raises(ConfigError):
+        store.load()
     assert not path.exists()
 
 

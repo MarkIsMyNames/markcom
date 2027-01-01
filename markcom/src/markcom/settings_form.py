@@ -26,8 +26,8 @@ HINT_SEPARATOR: str = "; "
 GROUP_TITLE_STYLE: str = "text-h6"
 
 
-def _describe_fields(group: StrictModel, defaults: StrictModel) -> dict[str, str]:
-    schema: JsonSchemaValue = type(group).model_json_schema()
+def _describe_limits(group: type[StrictModel]) -> dict[str, str]:
+    schema: JsonSchemaValue = group.model_json_schema()
     definitions: JsonSchemaValue = schema.get(SCHEMA_DEFINITIONS, {})
 
     # a type alias, such as markcom's Seconds, holds its limits in a shared definition
@@ -39,20 +39,17 @@ def _describe_fields(group: StrictModel, defaults: StrictModel) -> dict[str, str
 
     return {
         name: HINT_SEPARATOR.join(
-            [
-                f"{symbol} {limits[limit]}"
-                for limits in [find_limits(field)]
-                for limit, symbol in LIMIT_SYMBOLS.items()
-                if limit in limits
-            ]
-            + [f"default {getattr(defaults, name)}"]
+            f"{symbol} {limits[limit]}"
+            for limits in [find_limits(field)]
+            for limit, symbol in LIMIT_SYMBOLS.items()
+            if limit in limits
         )
         for name, field in schema[SCHEMA_PROPERTIES].items()
     }
 
 
 def draw_settings[TSettings: StrictModel](
-    load: Callable[[], TSettings], save: Callable[[TSettings], None], defaults: TSettings
+    load: Callable[[], TSettings], save: Callable[[TSettings], None]
 ) -> None:
     def save_number(group_name: str, name: str, value: float | None) -> str | None:
         # loaded each time, so another tab's changes are kept
@@ -75,7 +72,7 @@ def draw_settings[TSettings: StrictModel](
     settings: TSettings = load()
     for group_name, group_field in type(settings).model_fields.items():
         group: StrictModel = getattr(settings, group_name)
-        hints: dict[str, str] = _describe_fields(group, getattr(defaults, group_name))
+        hints: dict[str, str] = _describe_limits(type(group))
         ui.label(group_field.title or group_name).classes(GROUP_TITLE_STYLE)
         for name, field in type(group).model_fields.items():
             ui.number(
