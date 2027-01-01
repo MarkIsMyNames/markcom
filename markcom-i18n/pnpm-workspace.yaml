@@ -3,6 +3,3 @@ minimumReleaseAge: 10080
 # released from this repository, so markcom-i18n can use a new one at once
 minimumReleaseAgeExclude:
   - '@markcom/web-config'
-
-overrides:
-  glob: ^15.0.9

@@ -79,4 +79,22 @@ describe('localeHtmlPlugin', () => {
       ].join('\n'),
     );
   });
+
+  it.each([
+    ['a value', 'Hi {{name}}', 'Haigh {{ainm}}'],
+    ['a missing value', 'Hi {{name}}', 'Haigh'],
+    ['a linked key', 'See $t(home)', 'Féach $t(baile)'],
+    ['a tag', 'Read <b>this</b>', 'Léigh seo'],
+  ])('stops the build when a translation changes %s', (_case, text, translation) => {
+    const site = new LocaleSet({ en: { text }, ga: { text: translation } }, 'en');
+    expect(plugin(site).buildStart).toThrow(Error);
+  });
+
+  it('allows a translation to reorder its placeholders', () => {
+    const site = new LocaleSet(
+      { en: { text: '<b>{{day}}</b> {{time}}' }, ga: { text: '{{time}} <b>{{day}}</b>' } },
+      'en',
+    );
+    expect(plugin(site).buildStart).not.toThrow();
+  });
 });
