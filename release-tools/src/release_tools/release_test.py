@@ -15,9 +15,9 @@ CODE = "markcom/src/markcom/runner.py"
 
 def declared(clone, library):
     if library == "markcom":
-        text = (clone.path / "markcom" / "pyproject.toml").read_text(encoding="utf-8")
+        text = (clone.path / "markcom" / "pyproject.toml").read_bytes().decode()
         return tomllib.loads(text)["project"]["version"]
-    text = (clone.path / library / "package.json").read_text(encoding="utf-8")
+    text = (clone.path / library / "package.json").read_bytes().decode()
     return json.loads(text)["version"]
 
 
@@ -205,7 +205,7 @@ def test_rejected_push_releases_nothing(released, capsys, hook):
     released.push_to_main(lambda: released.append(CODE, "\n# x\n"))
     tags, pushed = released.origin_tags(), released.origin_main()
     script = released.path.parent / "origin.git" / "hooks" / "pre-receive"
-    script.write_text(f"#!/bin/sh\n{hook}\n", encoding="utf-8")
+    script.write_bytes(f"#!/bin/sh\n{hook}\n".encode())
     script.chmod(0o755)
     assert main() == os.EX_SOFTWARE
     assert "release failed" in capsys.readouterr().out
@@ -227,11 +227,11 @@ def test_root_level_project_releases_under_its_own_tag_prefix(root_project):
 
 
 def test_released_tags_go_to_github_output(released, github_output):
-    github_output.write_text("", encoding="utf-8")
+    github_output.write_bytes(b"")
     new = bumped(declared(released, "markcom"), "patch")
     released.push_to_main(lambda: released.append(CODE, "\n# x\n"))
     assert main() == os.EX_OK
-    lines = github_output.read_text(encoding="utf-8").splitlines()
+    lines = github_output.read_bytes().decode().splitlines()
     # GitHub's multiline form: name<<delimiter, value, delimiter
     assert lines[0].startswith("tags<<")
     assert lines[1] == f"markcom-v{new}"
@@ -268,11 +268,11 @@ def cmake_project(tmp_path, monkeypatch):
     path = Path(repo.working_dir)
     for folder in ("include", "src", "test"):
         (path / folder).mkdir()
-    (path / "include" / "sample.h").write_text("int sample(void);\n", encoding="utf-8")
-    (path / "src" / "sample.c").write_text("int sample(void) { return 1; }\n", encoding="utf-8")
-    (path / "test" / "sample_test.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
-    (path / "CMakeLists.txt").write_text(CMAKE_LISTS, encoding="utf-8")
-    (path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+    (path / "include" / "sample.h").write_bytes(b"int sample(void);\n")
+    (path / "src" / "sample.c").write_bytes(b"int sample(void) { return 1; }\n")
+    (path / "test" / "sample_test.c").write_bytes(b"int main(void) { return 0; }\n")
+    (path / "CMakeLists.txt").write_bytes(CMAKE_LISTS.encode())
+    (path / "VERSION").write_bytes(b"0.1.0\n")
     library = {
         "name": "sample",
         "kind": "cmake",
@@ -280,7 +280,7 @@ def cmake_project(tmp_path, monkeypatch):
         "tag_prefix": "v",
         "extra_code": ["include", "CMakeLists.txt"],
     }
-    (path / "release.json").write_text(json.dumps({"libraries": [library]}), encoding="utf-8")
+    (path / "release.json").write_bytes(json.dumps({"libraries": [library]}).encode())
     repo.git.add("-A")
     repo.git.commit("-m", "init")
     repo.create_remote("origin", origin.working_dir)
@@ -292,8 +292,8 @@ def cmake_project(tmp_path, monkeypatch):
 
 
 def _push(repo, relative, text):
-    with (Path(repo.working_dir) / relative).open("a", encoding="utf-8") as file:
-        file.write(text)
+    with (Path(repo.working_dir) / relative).open("ab") as file:
+        file.write(text.encode())
     repo.git.commit("-a", "-m", "change")
     repo.git.push("origin", "HEAD:main")
 

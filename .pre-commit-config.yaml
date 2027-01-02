@@ -65,223 +65,162 @@ repos:
       - id: markcom-lint
         name: "markcom: Lint"
         entry: bash -c 'cd markcom && uv run ruff check .'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: &every-commit
+          language: system
+          pass_filenames: false
+          always_run: true
 
       - id: markcom-format
         name: "markcom: Format check"
         entry: bash -c 'cd markcom && uv run ruff format --check .'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-types
         name: "markcom: Strict type check"
         entry: bash -c 'cd markcom && uv run mypy src'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-language-scanner
         name: "markcom: Language security scanner"
         entry: bash -c 'cd markcom && uv run bandit -q -r src -c pyproject.toml'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-audit
         name: "markcom: Dependency audit"
         entry: bash -c 'cd markcom && uv run pip-audit --skip-editable'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-unit-tests
         name: "markcom: Unit tests with coverage gate"
         entry: bash -c 'cd markcom && uv run pytest -q -p no:cacheprovider'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-e2e-tests
         name: "markcom: End-to-end tests"
         entry: bash -c 'cd markcom && dbus-run-session -- uv run pytest e2e --no-cov -q -p no:cacheprovider'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-lint
         name: "release-tools: Lint"
         entry: bash -c 'cd release-tools && uv run ruff check .'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-format
         name: "release-tools: Format check"
         entry: bash -c 'cd release-tools && uv run ruff format --check .'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-types
         name: "release-tools: Strict type check"
         entry: bash -c 'cd release-tools && uv run mypy src'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-language-scanner
         name: "release-tools: Language security scanner"
         entry: bash -c 'cd release-tools && uv run bandit -q -r src -c pyproject.toml'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-audit
         name: "release-tools: Dependency audit"
         entry: bash -c 'cd release-tools && uv run pip-audit --skip-editable'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: release-tools-unit-tests
         name: "release-tools: Unit tests with coverage gate"
         entry: bash -c 'cd release-tools && uv run pytest -q -p no:cacheprovider'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-lint
         name: "markcom-web-config: Lint"
         entry: bash -c 'cd markcom-web-config && pnpm run lint'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-format
         name: "markcom-web-config: Format check"
         entry: bash -c 'cd markcom-web-config && pnpm run format:check'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-types
         name: "markcom-web-config: Strict type check"
         entry: bash -c 'cd markcom-web-config && pnpm run typecheck'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-build
         name: "markcom-web-config: Build"
         entry: bash -c 'cd markcom-web-config && pnpm run build'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-package
         name: "markcom-web-config: npm package check"
         entry: bash -c 'cd markcom-web-config && pnpm run check:package'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-audit
         name: "markcom-web-config: Dependency audit"
         entry: bash -c 'cd markcom-web-config && pnpm run audit'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-web-config-unit-tests
         name: "markcom-web-config: Unit tests with coverage gate"
         entry: bash -c 'cd markcom-web-config && pnpm test'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-lint
         name: "markcom-i18n: Lint"
         entry: bash -c 'cd markcom-i18n && pnpm run lint'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-format
         name: "markcom-i18n: Format check"
         entry: bash -c 'cd markcom-i18n && pnpm run format:check'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-types
         name: "markcom-i18n: Strict type check"
         entry: bash -c 'cd markcom-i18n && pnpm run typecheck'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-build
         name: "markcom-i18n: Build"
         entry: bash -c 'cd markcom-i18n && pnpm run build'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-package
         name: "markcom-i18n: npm package check"
         entry: bash -c 'cd markcom-i18n && pnpm run check:package'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-audit
         name: "markcom-i18n: Dependency audit"
         entry: bash -c 'cd markcom-i18n && pnpm run audit'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-unit-tests
         name: "markcom-i18n: Unit tests with coverage gate"
         entry: bash -c 'cd markcom-i18n && pnpm test'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-i18n-e2e-tests
         name: "markcom-i18n: End-to-end tests"
         entry: bash -c 'cd markcom-i18n && pnpm run test:e2e'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-c-build
         name: "markcom-c: Build with coverage"
         entry: bash -c 'cd markcom-c && cmake -S . -B build -DCMAKE_C_FLAGS=--coverage -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-c-unit-tests
         name: "markcom-c: Unity tests"
         entry: bash -c 'cd markcom-c && ctest --test-dir build --output-on-failure'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-c-coverage
         name: "markcom-c: Coverage gate"
         entry: bash -c 'cd markcom-c && gcovr --root . --filter src/ --fail-under-line 85 build'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit
 
       - id: markcom-c-lint
         name: "markcom-c: Lint"
         entry: bash -c 'cd markcom-c && clang-tidy -p build --quiet src/*.c test/*.c'
-        language: system
-        pass_filenames: false
-        always_run: true
+        <<: *every-commit

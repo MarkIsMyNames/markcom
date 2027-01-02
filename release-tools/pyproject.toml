@@ -7,8 +7,8 @@ dependencies = [
     "github-action-utils>=2.0",
     "gitpython>=3.2.1",
     "markcom",
+    "pydantic>=2.14",
     "semver>=3.0",
-    "tomlkit>=0.15.2",
 ]
 
 [project.scripts]

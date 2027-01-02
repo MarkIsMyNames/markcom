@@ -30,7 +30,7 @@ def test_unchanged_versions_pass(clone):
         ),
         (
             lambda clone: clone.set_pnpm_version("markcom-web-config", "1.0"),
-            "markcom-web-config: version 1.0 is not of the form X.Y.Z",
+            "could not read markcom-web-config's version at HEAD",
         ),
         (
             lambda clone: clone.write("markcom-i18n/package.json", "{ broken"),
@@ -45,7 +45,7 @@ def test_changed_or_bad_version_fails(clone, capsys, change, message):
 
 
 def test_build_metadata_added_to_a_version_fails(clone):
-    text = (clone.path / "markcom" / "pyproject.toml").read_text(encoding="utf-8")
+    text = (clone.path / "markcom" / "pyproject.toml").read_bytes().decode()
     version = tomllib.loads(text)["project"]["version"]
     clone.merge_pr(lambda: clone.set_markcom_version(f"{version}+build"))
     assert main() == os.EX_DATAERR
@@ -73,7 +73,7 @@ def test_library_new_in_the_pull_request_passes(clone, capsys):
     def add_library():
         (clone.path / "newlib").mkdir()
         clone.write("newlib/package.json", '{"name": "newlib", "version": "0.1.0"}\n')
-        config = json.loads((clone.path / "release.json").read_text(encoding="utf-8"))
+        config = json.loads((clone.path / "release.json").read_bytes())
         config["libraries"].append(
             {
                 "name": "newlib",

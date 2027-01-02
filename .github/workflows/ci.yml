@@ -164,42 +164,17 @@ jobs:
         with:
           node-version: 26
           registry-url: https://registry.npmjs.org
-      - name: Check out the latest release, unless it is already on npm
-        id: release
-        working-directory: .
+      - name: Check out the latest release
         env:
           LIBRARY: ${{ matrix.library }}
-        run: |
-          tag=$(git tag --list "${LIBRARY}-v*" --sort=-version:refname | head -n 1)
-          if [ -z "$tag" ]; then
-            echo "${LIBRARY} has no release yet; nothing to publish"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git checkout --quiet "$tag"
-          version=${tag#"${LIBRARY}-v"}
-          name=$(node -p "require('./${LIBRARY}/package.json').name")
-          declared=$(node -p "require('./${LIBRARY}/package.json').version")
-          if [ "$declared" != "$version" ]; then
-            echo "::error::${tag}'s package.json says ${declared}; refusing to publish"
-            exit 1
-          fi
-          # pnpm view exits non-zero for a version the registry doesn't have
-          if [ "$(pnpm view "${name}@${version}" version 2> /dev/null || true)" = "$version" ]; then
-            echo "${name} ${version} is already on npm; nothing to publish"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "Publishing ${name} ${version}"
-          echo "publish=true" >> "$GITHUB_OUTPUT"
+        run: git checkout --quiet "$(git tag --list "${LIBRARY}-v*" --sort=-version:refname | head -n 1)"
       - name: Build
-        if: steps.release.outputs.publish == 'true'
         run: pnpm install --frozen-lockfile && pnpm run build
-      - name: Publish
-        if: steps.release.outputs.publish == 'true'
+      - name: Publish, unless npm already has this version
+        # -r skips a version npm already has;
         # trusted publishing: npm signs in with run's OIDC token, so no npm token stored;
         # the release tag is checked out detached, so pnpm's branch check would refuse it
-        run: pnpm publish --access public --provenance --no-git-checks
+        run: pnpm -r publish --access public --provenance --no-git-checks
 
   security:
     uses: ./.github/workflows/security.yml

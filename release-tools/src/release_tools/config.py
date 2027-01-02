@@ -1,4 +1,3 @@
-from enum import StrEnum
 from pathlib import Path
 
 from markcom.config import BaseAppConfig, StrictModel
@@ -21,21 +20,3 @@ class ToolConfig(BaseAppConfig):
     labels: Labels
     release_commit_prefix: str
     bot: Bot
-
-
-class LibraryKind(StrEnum):
-    UV = "uv"
-    PNPM = "pnpm"
-    CMAKE = "cmake"
-
-
-class LibraryConfig(StrictModel):
-    name: str
-    kind: LibraryKind
-    path: str
-    tag_prefix: str
-    extra_code: tuple[str, ...]
-
-
-class ReleaseConfig(StrictModel):
-    libraries: tuple[LibraryConfig, ...]

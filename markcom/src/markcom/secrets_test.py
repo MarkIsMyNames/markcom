@@ -20,7 +20,7 @@ def setup(tmp_path, monkeypatch):
         for name, value in environ.items():
             monkeypatch.setenv(name, value)
         if dotenv is not None:
-            (tmp_path / ".env").write_text(dotenv, encoding="utf-8")
+            (tmp_path / ".env").write_bytes(dotenv.encode())
         return tmp_path
 
     return apply

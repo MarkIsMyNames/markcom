@@ -4,7 +4,8 @@ from pathlib import Path
 
 from git import GitCommandError, Repo
 from github_action_utils import echo, error, set_output
-from markcom.config import ConfigError
+from markcom.commands import CommandFailedError, CommandRunner, SubprocessRunner
+from markcom.config import ConfigError, load_config
 from markcom.runner import run
 from markcom.secrets import NoSecrets
 from semver import Version
@@ -13,11 +14,13 @@ from release_tools.config import CONFIG_PATH, Labels, ToolConfig
 from release_tools.libraries import (
     HEAD,
     MAIN,
+    NPM,
     REMOTE,
     REMOTE_MAIN,
+    UV,
     Library,
+    ReleaseConfig,
     VersionError,
-    load_libraries,
 )
 
 PUSH_HEAD_TO_MAIN: str = f"{HEAD}:{MAIN}"
@@ -59,18 +62,21 @@ def _next_version(repo: Repo, library: Library, level: BumpLevel) -> Version | N
     return None
 
 
-def _publish(repo: Repo, releases: list[tuple[Library, Version]], config: ToolConfig) -> list[str]:
+def _publish(
+    repo: Repo,
+    releases: list[tuple[Library, Version]],
+    config: ToolConfig,
+    runner: CommandRunner,
+) -> list[str]:
     for library, version in releases:
-        library.write_version(Path(repo.working_dir), version)
+        library.write_version(Path(repo.working_dir), version, runner)
     # the bot commits and tags; CI's checkout has no git identity of its own
     with repo.config_writer() as git_config:
         git_config.set_value(GIT_USER, GIT_NAME, config.bot.name)
         git_config.set_value(GIT_USER, GIT_EMAIL, config.bot.email)
     # clean: a first release declares the version already
     if repo.is_dirty():
-        summary: str = ", ".join(
-            f"{library.config.name} {version}" for library, version in releases
-        )
+        summary: str = ", ".join(f"{library.name} {version}" for library, version in releases)
         repo.git.commit("-a", "-m", f"{config.release_commit_prefix}{summary}")
     tags: list[str] = [library.tag(version) for library, version in releases]
     for tag in tags:
@@ -90,15 +96,18 @@ def _release(config: ToolConfig, _secrets: NoSecrets) -> None:
     level: BumpLevel = _bump_level(os.environ[LABELS_VARIABLE].splitlines(), config.labels)
     releases: list[tuple[Library, Version]] = [
         (library, version)
-        for library in load_libraries(Path(repo.working_dir), config.release_config)
+        for library in load_config(
+            Path(repo.working_dir) / config.release_config, ReleaseConfig
+        ).libraries
         if (version := _next_version(repo, library, level)) is not None
     ]
     if not releases:
         echo("nothing to release")
         return
-    set_output(TAGS_OUTPUT, TAG_SEPARATOR.join(_publish(repo, releases, config)))
+    runner: CommandRunner = SubprocessRunner(frozenset({UV, NPM}), os.environ)
+    set_output(TAGS_OUTPUT, TAG_SEPARATOR.join(_publish(repo, releases, config, runner)))
     for library, version in releases:
-        echo(f"released {library.config.name} {version}")
+        echo(f"released {library.name} {version}")
 
 
 def main() -> int:
@@ -107,6 +116,9 @@ def main() -> int:
     except ConfigError as failure:
         error(f"release failed: {failure}")
         return os.EX_CONFIG
+    except CommandFailedError as failure:
+        error(f"release failed: {failure} {failure.stderr}")
+        return os.EX_SOFTWARE
     except (ReleaseError, VersionError, GitCommandError) as failure:
         error(f"release failed: {failure}")
         return os.EX_SOFTWARE

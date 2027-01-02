@@ -53,7 +53,7 @@ class BaseAppConfig(StrictModel):
 
 def load_config[TConfig: StrictModel](path: Path, model: type[TConfig]) -> TConfig:
     try:
-        return model.model_validate_json(path.read_text(encoding="utf-8"))
+        return model.model_validate_json(path.read_bytes())
     except FileNotFoundError as error:
         missing: str = f"{path}: file not found"
         raise ConfigError(missing) from error

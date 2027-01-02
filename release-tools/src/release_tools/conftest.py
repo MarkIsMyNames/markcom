@@ -53,7 +53,7 @@ class Clone:
             config.set_value("user", "email", "test@example.com")
         self.path = Path(self.repo.working_dir)
         # Tests' own library list: never depend on repository's release.json.
-        self.write("release.json", json.dumps(MARKCOM_LIBRARIES, indent=2) + "\n")
+        self.write("release.json", json.dumps(MARKCOM_LIBRARIES) + "\n")
         self.repo.git.add("release.json")
         self.repo.git.commit("-m", "release config")
         self.repo.git.push("origin", "HEAD:main")
@@ -69,13 +69,12 @@ class Clone:
 
     def set_markcom_version(self, version: str) -> None:
         pyproject = self.path / "markcom" / "pyproject.toml"
-        lines = pyproject.read_text(encoding="utf-8").splitlines(keepends=True)
-        pyproject.write_text(
+        lines = pyproject.read_bytes().decode().splitlines(keepends=True)
+        pyproject.write_bytes(
             "".join(
                 f'version = "{version}"\n' if line.startswith("version = ") else line
                 for line in lines
-            ),
-            encoding="utf-8",
+            ).encode()
         )
 
     def set_pnpm_version(self, library: str, version: str) -> None:
@@ -83,16 +82,16 @@ class Clone:
 
     def edit_json(self, relative: str, change: Callable[[dict], object]) -> None:
         path = self.path / relative
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_bytes())
         change(data)
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        path.write_bytes((json.dumps(data, ensure_ascii=False) + "\n").encode())
 
     def append(self, relative: str, text: str) -> None:
-        with (self.path / relative).open("a", encoding="utf-8") as file:
-            file.write(text)
+        with (self.path / relative).open("ab") as file:
+            file.write(text.encode())
 
     def write(self, relative: str, text: str) -> None:
-        (self.path / relative).write_text(text, encoding="utf-8")
+        (self.path / relative).write_bytes(text.encode())
 
     def push_to_main(self, change: Callable[[], None]) -> None:
         change()
@@ -164,14 +163,13 @@ def root_project(tmp_path, monkeypatch):
         config.set_value("user", "email", "test@example.com")
     path = Path(repo.working_dir)
     (path / "src" / "sample").mkdir(parents=True)
-    (path / "src" / "sample" / "__init__.py").write_text("x = 1\n", encoding="utf-8")
-    (path / "pyproject.toml").write_text(
-        '[project]\nname = "sample"\nversion = "0.1.0"\nrequires-python = ">=3.13"\n',
-        encoding="utf-8",
+    (path / "src" / "sample" / "__init__.py").write_bytes(b"x = 1\n")
+    (path / "pyproject.toml").write_bytes(
+        b'[project]\nname = "sample"\nversion = "0.1.0"\nrequires-python = ">=3.13"\n'
     )
-    (path / "uv.lock").write_text(UV_LOCK, encoding="utf-8")
+    (path / "uv.lock").write_bytes(UV_LOCK.encode())
     library = {"name": "sample", "kind": "uv", "path": ".", "tag_prefix": "v", "extra_code": []}
-    (path / "release.json").write_text(json.dumps({"libraries": [library]}), encoding="utf-8")
+    (path / "release.json").write_bytes(json.dumps({"libraries": [library]}).encode())
     repo.git.add("-A")
     repo.git.commit("-m", "init")
     repo.create_remote("origin", origin.working_dir)

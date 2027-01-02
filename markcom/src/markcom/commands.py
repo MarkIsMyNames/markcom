@@ -1,10 +1,9 @@
 import logging
 import subprocess
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractContextManager
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from datetime import timedelta
-from types import TracebackType
 from typing import override
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -14,41 +13,8 @@ type CommandResult = subprocess.CompletedProcess[str]
 CommandFailedError = subprocess.CalledProcessError
 
 
-class BackgroundProcess(AbstractContextManager[None]):
-    def __init__(
-        self, args: Sequence[str], environment: Mapping[str, str], stop_timeout: timedelta
-    ) -> None:
-        self._name: str = args[0]
-        logger.info("Starting %s in the background", self._name)
-        self._stop_timeout: timedelta = stop_timeout
-        self._process: subprocess.Popen[bytes] = subprocess.Popen(
-            args, env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
-
-    @override
-    def __exit__(
-        self,
-        _type: type[BaseException] | None,
-        _error: BaseException | None,
-        _traceback: TracebackType | None,
-    ) -> None:
-        with self._process as process:
-            process.terminate()
-            try:
-                process.wait(timeout=self._stop_timeout.total_seconds())
-            except subprocess.TimeoutExpired:
-                logger.warning(
-                    "%s did not stop within %s of terminate, so it is killed",
-                    self._name,
-                    self._stop_timeout,
-                )
-                process.kill()
-                process.wait()
-        logger.info("Stopped %s, exit code %d", self._name, process.returncode)
-
-
 class CommandRunner(ABC):
-    # never raises: caller reads returncode or calls check_returncode()
+    # never raises for an exit code: caller reads returncode or calls check_returncode()
     @abstractmethod
     def run(self, args: Sequence[str], stdin_text: str | None = None) -> CommandResult: ...
 
@@ -81,11 +47,28 @@ class SubprocessRunner(CommandRunner):
         return completed
 
     @override
-    def run_in_background(
-        self, args: Sequence[str], stop_timeout: timedelta
-    ) -> AbstractContextManager[None]:
+    @contextmanager
+    def run_in_background(self, args: Sequence[str], stop_timeout: timedelta) -> Iterator[None]:
         self._check_allowed(args)
-        return BackgroundProcess(args, self._environment, stop_timeout)
+        logger.info("Starting %s in the background", args[0])
+        with subprocess.Popen(
+            args, env=self._environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        ) as process:
+            try:
+                yield
+            finally:
+                process.terminate()
+                try:
+                    process.wait(stop_timeout.total_seconds())
+                except subprocess.TimeoutExpired:
+                    logger.warning(
+                        "%s did not stop within %s of terminate, so it is killed",
+                        args[0],
+                        stop_timeout,
+                    )
+                    process.kill()
+                    process.wait()
+                logger.info("Stopped %s, exit code %d", args[0], process.returncode)
 
     def _check_allowed(self, args: Sequence[str]) -> None:
         if args[0] not in self._programs:

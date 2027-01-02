@@ -33,7 +33,7 @@ VALID = {
 
 def write(tmp_path, content) -> Path:
     path = tmp_path / "config.json"
-    path.write_text(json.dumps(content), encoding="utf-8")
+    path.write_bytes(json.dumps(content).encode())
     return path
 
 
@@ -74,7 +74,7 @@ def test_config_is_immutable(tmp_path):
 
 
 def test_markcom_config_without_its_ui_server_section_is_rejected(tmp_path):
-    content = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    content = json.loads(CONFIG_PATH.read_bytes())
     del content["ui_server"]
     with pytest.raises(ConfigError):
         load_config(write(tmp_path, content), MarkcomConfig)

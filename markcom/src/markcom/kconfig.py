@@ -79,4 +79,4 @@ def render_kconfig_defaults(prefix: str, models: Sequence[BaseModel]) -> str:
 
 def write_kconfig_defaults(path: Path, prefix: str, models: Sequence[BaseModel]) -> None:
     text: str = render_kconfig_defaults(prefix, models)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    path.write_bytes(text.encode())

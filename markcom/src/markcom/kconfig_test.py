@@ -189,7 +189,7 @@ def test_text_round_trips_through_one_quoted_line(text):
 def test_write_writes_the_rendered_text(tmp_path):
     out = tmp_path / "sdkconfig.defaults.local"
     write_kconfig_defaults(out, "ROCKET_", [config(), secrets('pa"ss\\word')])
-    assert out.read_text(encoding="utf-8") == GOLDEN
+    assert out.read_bytes() == GOLDEN.encode()
 
 
 @pytest.mark.parametrize(
@@ -201,10 +201,10 @@ def test_write_writes_the_rendered_text(tmp_path):
 )
 def test_bad_value_leaves_an_existing_file_unchanged(tmp_path, model, error):
     out = tmp_path / "sdkconfig.defaults.local"
-    out.write_text("old\n", encoding="utf-8")
+    out.write_bytes(b"old\n")
     with pytest.raises(error):
         write_kconfig_defaults(out, "P_", [model])
-    assert out.read_text(encoding="utf-8") == "old\n"
+    assert out.read_bytes() == b"old\n"
 
 
 def test_write_into_a_missing_folder_raises(tmp_path):
