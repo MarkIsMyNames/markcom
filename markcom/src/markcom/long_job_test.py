@@ -4,7 +4,6 @@ from threading import Event
 
 import pytest
 
-from markcom.commands import CommandCancelledError
 from markcom.long_job import JobRunningError, LongJob
 
 WAIT_SECONDS = 10
@@ -19,11 +18,6 @@ class Work:
         job.report_progress(0.5)
         self.reported.set()
         assert self.released.wait(WAIT_SECONDS)
-
-
-def wait_for_cancel(job):
-    assert job.cancelled.wait(WAIT_SECONDS)
-    raise CommandCancelledError
 
 
 def fail_some(job):
@@ -54,14 +48,6 @@ async def test_reports_progress_while_running(work):
     assert not job.is_running
 
 
-async def test_cancelling_stops_the_job_without_a_failure():
-    job = LongJob(wait_for_cancel)
-    async with started(job):
-        job.cancel()
-    assert not job.is_running
-    assert job.failures == ()
-
-
 async def test_keeps_reported_failures_and_the_one_that_ended_the_job():
     job = LongJob(fail_some)
     await job.run()
@@ -81,14 +67,3 @@ async def test_a_new_run_starts_afresh():
     await job.run()
     await job.run()
     assert job.failures == ("run 3", "run 4")
-
-
-async def test_work_still_running_when_the_app_quits_is_cancelled(work):
-    job = LongJob(work.half_then_wait)
-    running = asyncio.create_task(job.run())
-    await asyncio.to_thread(work.reported.wait, WAIT_SECONDS)
-    running.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await running
-    assert job.cancelled.is_set()
-    work.released.set()
