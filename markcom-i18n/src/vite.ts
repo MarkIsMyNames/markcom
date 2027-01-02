@@ -1,13 +1,8 @@
-import { difference, escape as escapeHtml, xor } from 'es-toolkit';
+import { checkInvalidTranslations, checkMissingTranslations } from '@lingual/i18n-check';
+import { escape as escapeHtml } from 'es-toolkit';
 import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes } from 'parse5';
 import type { IndexHtmlTransformContext, Plugin } from 'vite';
-import {
-  flattenLocale,
-  leafKeys,
-  lookupString,
-  type LocaleRecord,
-  type LocaleSet,
-} from './locales.js';
+import { flattenLocale, lookupString, type LocaleRecord, type LocaleSet } from './locales.js';
 
 const HTML_PLACEHOLDER: RegExp = /\{\{[\w:.]+\}\}/g;
 const TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
@@ -23,9 +18,12 @@ const CODE_ELEMENTS: ReadonlySet<string> = new Set(['script', 'style']);
 const HEX_COLOUR: RegExp = /#[0-9a-f]{3,8}\b/gi;
 // Storybook and Vitest serve their own HTML through the same Vite config.
 const SITE_HTML_PATH: string = '/index.html';
-// i18next's {{value}} and $t(key), and the tags its Trans component fills.
-const TRANSLATION_PLACEHOLDER: RegExp = /\{\{[^{}]*\}\}|\$t\([^()]*\)|<\/?\w+ ?\/?>/g;
+const CHECK_OPTIONS: { format: 'i18next' } = { format: 'i18next' };
 const ALLOWED_META_CONTENT: ReadonlySet<string> = new Set(['width=device-width, initial-scale=1']);
+
+function flat(locale: LocaleRecord): Record<string, string> {
+  return Object.fromEntries(flattenLocale(locale));
+}
 
 function findBlankStrings(locale: LocaleRecord): string[] {
   return [...flattenLocale(locale)]
@@ -34,22 +32,17 @@ function findBlankStrings(locale: LocaleRecord): string[] {
 }
 
 function keysMissingFrom(target: LocaleRecord, source: LocaleRecord): string[] {
-  return difference(leafKeys(source), leafKeys(target));
+  return Object.values(
+    checkMissingTranslations(flat(source), { target: flat(target) }, CHECK_OPTIONS),
+  ).flat();
 }
 
 function findInvalidTranslations(defaultLocale: LocaleRecord, locale: LocaleRecord): string[] {
-  const placeholdersOf: (text: string) => string[] = (text: string): string[] =>
-    text.match(TRANSLATION_PLACEHOLDER) ?? [];
-  const translations: ReadonlyMap<string, string> = flattenLocale(locale);
-  return [...flattenLocale(defaultLocale)]
-    .filter(([key, text]: [string, string]): boolean => {
-      const translation: string | undefined = translations.get(key);
-      return (
-        translation !== undefined &&
-        xor(placeholdersOf(text), placeholdersOf(translation)).length > 0
-      );
-    })
-    .map(([key]: [string, string]): string => key);
+  return Object.values(
+    checkInvalidTranslations(flat(defaultLocale), { locale: flat(locale) }, CHECK_OPTIONS),
+  )
+    .flat()
+    .map(({ key }: { key: string }): string => key);
 }
 
 type HtmlNode = DefaultTreeAdapterTypes.ChildNode;

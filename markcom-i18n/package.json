@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@formatjs/intl-localematcher": "^0.10.1",
+    "@lingual/i18n-check": "^0.9.5",
     "es-toolkit": "^1.53.2",
     "parse5": "^8.1.1"
   },
