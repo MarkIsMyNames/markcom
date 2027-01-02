@@ -5,10 +5,8 @@ import subprocess
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass
 from datetime import timedelta
 from threading import Event
-from time import monotonic
 from typing import override
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -20,24 +18,12 @@ CommandFailedError = subprocess.CalledProcessError
 CANCEL_CHECK_INTERVAL: timedelta = timedelta(milliseconds=100)
 
 
-class CommandTimeoutError(Exception):
-    def __init__(self, name: str, time_limit: timedelta) -> None:
-        super().__init__(f"{name} was stopped at its time limit of {time_limit}")
-
-
 class CommandCancelledError(Exception): ...
 
 
-@dataclass(frozen=True)
-class RunLimits:
-    time_limit: timedelta
-    cancelled: Event
-
-
 def _communicate(
-    process: subprocess.Popen[str], name: str, stdin_text: str | None, limits: RunLimits
+    process: subprocess.Popen[str], name: str, stdin_text: str | None, cancelled: Event
 ) -> tuple[str, str]:
-    deadline: float = monotonic() + limits.time_limit.total_seconds()
     unsent: str | None = stdin_text
     while True:
         try:
@@ -45,17 +31,15 @@ def _communicate(
         except subprocess.TimeoutExpired:
             # the first call keeps the input; passing it again is an error
             unsent = None
-            if limits.cancelled.is_set():
+            if cancelled.is_set():
                 raise CommandCancelledError(name) from None
-            if monotonic() >= deadline:
-                raise CommandTimeoutError(name, limits.time_limit) from None
 
 
 class CommandRunner(ABC):
     # never raises for an exit code: caller reads returncode or calls check_returncode()
     @abstractmethod
     def run(
-        self, args: Sequence[str], stdin_text: str | None = None, limits: RunLimits | None = None
+        self, args: Sequence[str], stdin_text: str | None = None, cancelled: Event | None = None
     ) -> CommandResult: ...
 
     # terminated on leaving the with block, killed after stop_timeout
@@ -73,7 +57,7 @@ class SubprocessRunner(CommandRunner):
 
     @override
     def run(
-        self, args: Sequence[str], stdin_text: str | None = None, limits: RunLimits | None = None
+        self, args: Sequence[str], stdin_text: str | None = None, cancelled: Event | None = None
     ) -> CommandResult:
         self._check_allowed(args)
         logger.info("Running %s", args[0])
@@ -86,8 +70,8 @@ class SubprocessRunner(CommandRunner):
                 text=True,
                 check=False,
             )
-            if limits is None
-            else self._run_limited(args, stdin_text, limits)
+            if cancelled is None
+            else self._run_cancellable(args, stdin_text, cancelled)
         )
         logger.info("%s exited with %d", args[0], completed.returncode)
         return completed
@@ -116,10 +100,10 @@ class SubprocessRunner(CommandRunner):
                     process.wait()
                 logger.info("Stopped %s, exit code %d", args[0], process.returncode)
 
-    def _run_limited(
-        self, args: Sequence[str], stdin_text: str | None, limits: RunLimits
+    def _run_cancellable(
+        self, args: Sequence[str], stdin_text: str | None, cancelled: Event
     ) -> CommandResult:
-        if limits.cancelled.is_set():
+        if cancelled.is_set():
             raise CommandCancelledError(args[0])
         # own session, so stopping its group also stops programs it started
         with subprocess.Popen(
@@ -132,7 +116,7 @@ class SubprocessRunner(CommandRunner):
             start_new_session=True,
         ) as process:
             try:
-                stdout, stderr = _communicate(process, args[0], stdin_text, limits)
+                stdout, stderr = _communicate(process, args[0], stdin_text, cancelled)
             except BaseException:
                 logger.warning("Stopping %s before it finished", args[0])
                 os.killpg(process.pid, signal.SIGKILL)
