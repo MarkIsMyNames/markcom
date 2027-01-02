@@ -1,7 +1,7 @@
 [project]
 name = "markcom"
 version = "0.14.0"
-description = "Shared code for Python projects: typed config, .env secrets, logging and the entry-point runner; with the desktop extra, notifications; with the window extra, a tray icon and a web frontend in its own window; with the web extra, a loopback Host/Origin guard; with the nicegui extra, a NiceGUI UI served on its own thread and long jobs."
+description = "Shared code for Python projects: typed config, .env secrets, logging and the entry-point runner; with the desktop extra, notifications; with the window extra, a tray icon and a web frontend in its own window; with the web extra, a loopback Host/Origin guard; with the api extra, a web API served with its page, and uploads; with the nicegui extra, a NiceGUI UI served on its own thread and long jobs."
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.14",
@@ -22,6 +22,13 @@ window = [
 web = [
     "starlette>=1.3",
 ]
+# an app's own API and built page, on loopback
+api = [
+    "markcom[web]",
+    "fastapi>=0.143",
+    "python-multipart>=0.0.20",
+    "uvicorn>=0.54",
+]
 nicegui = [
     "markcom[web]",
     "fastapi>=0.143",
@@ -32,7 +39,7 @@ nicegui = [
 
 [dependency-groups]
 dev = [
-    "markcom[window,nicegui]",
+    "markcom[window,nicegui,api]",
     "bandit>=1.9",
     "httpx>=0.28",
     "hypothesis>=6.170",

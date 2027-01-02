@@ -9,6 +9,7 @@ from markcom.config import (
     BaseAppConfig,
     ConfigError,
     ExternalModel,
+    LocalServerConfig,
     LogFormat,
     MarkcomConfig,
     NonEmptyText,
@@ -122,3 +123,15 @@ def test_non_empty_text_accepts_text_and_refuses_an_empty_string():
     assert TextHolder(name="x").name == "x"
     with pytest.raises(ValidationError):
         TextHolder(name="")
+
+
+@pytest.mark.parametrize(
+    ("port", "is_allowed"), [(80, False), (1024, True), (65535, True), (65536, False)]
+)
+def test_a_local_server_takes_only_a_port_open_to_every_user(port, is_allowed):
+    content = json.dumps({"host": "127.0.0.1", "port": port})
+    if is_allowed:
+        assert LocalServerConfig.model_validate_json(content).port == port
+    else:
+        with pytest.raises(ValidationError):
+            LocalServerConfig.model_validate_json(content)
