@@ -1,4 +1,5 @@
 import logging
+from ipaddress import IPv4Address
 from pathlib import Path
 from typing import Annotated, ClassVar
 
@@ -32,6 +33,10 @@ type NonEmptyText = Annotated[str, Field(min_length=1)]
 type HexColour = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 type Pixels = Annotated[int, Field(gt=0)]
 type PixelGap = Annotated[int, Field(ge=0)]
+# Linux keeps lower ports for programs run as root
+FIRST_OPEN_PORT: int = 1024
+LAST_PORT: int = 65535
+type Port = Annotated[int, Field(ge=FIRST_OPEN_PORT, le=LAST_PORT)]
 type Seconds = Annotated[float, Field(gt=0)]
 type Count = Annotated[int, Field(ge=0)]
 
@@ -60,6 +65,11 @@ def load_config[TConfig: StrictModel](path: Path, model: type[TConfig]) -> TConf
     except ValidationError as error:
         invalid: str = f"{path}: {error}"
         raise ConfigError(invalid) from error
+
+
+class LocalServerConfig(StrictModel):
+    host: IPv4Address
+    port: Port
 
 
 class TrayConfig(StrictModel):

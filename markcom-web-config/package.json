@@ -37,6 +37,10 @@
       "default": "./dist/storybook.mjs"
     },
     "./tsconfig.json": "./tsconfig.json",
+    "./vite": {
+      "types": "./dist/vite.d.mts",
+      "default": "./dist/vite.mjs"
+    },
     "./vitest": {
       "types": "./dist/vitest.d.mts",
       "default": "./dist/vitest.mjs"
@@ -48,7 +52,7 @@
   },
   "prettier": "./prettier.json",
   "scripts": {
-    "build": "tsdown src/color-scheme.ts src/eslint.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
+    "build": "tsdown src/color-scheme.ts src/eslint.ts src/playwright.ts src/story-screenshots.ts src/storybook.ts src/vite.ts src/vitest.ts src/vitest-projects.ts --dts --format esm --clean",
     "lint": "eslint --max-warnings=0 .",
     "format": "prettier --ignore-path ../.gitignore --write . '!pnpm-lock.yaml'",
     "format:check": "prettier --ignore-path ../.gitignore --check . '!pnpm-lock.yaml'",
@@ -84,6 +88,7 @@
     "prettier": "^3.9.10",
     "react-router": "^8.5.1",
     "typescript": "~6.0.3",
+    "vite": "^8.0.0",
     "vitest": "^5.1.0"
   },
   "devDependencies": {
@@ -105,6 +110,7 @@
     "storybook": "^11.0.7",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
+    "vite": "^8.3.7",
     "vitest": "^5.1.0"
   },
   "peerDependenciesMeta": {
@@ -115,6 +121,9 @@
       "optional": true
     },
     "react-router": {
+      "optional": true
+    },
+    "vite": {
       "optional": true
     },
     "vitest": {
